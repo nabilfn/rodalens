@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/*
+ * RodaLens design tokens (docs/DESIGN_SYSTEM.md).
+ * Light-first, restrained; no gradients or glassmorphism.
+ * Geist sans is available via next/font in layout.tsx.
+ */
+@theme {
+  --color-obsidian: #111820;
+  --color-volt: #c4f82a;
+  --color-offwhite: #f5f5f0;
+  --color-titanium: #737f8c;
+  --color-ink: #17212b;
+  --color-line: #d9dfe3;
+  --color-success: #16634d;
+  --color-warning: #8a5300;
+  --color-danger: #a12c33;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 8px;
+  --radius-control: 6px;
+}
+
+body {
+  background-color: var(--color-offwhite);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Visible keyboard focus everywhere (design system: keyboard focus required) */
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

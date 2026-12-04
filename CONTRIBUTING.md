@@ -1,0 +1,8 @@
+# Contributing to RodaLens
+One repository, protected `main` (release) and `develop` (integration). Lead creates `feature/foundation`, merges after gate, then each member branches from approved develop commit: `feature/repair`, `feature/verify`, `feature/garage`, `feature/protect` (or smaller `feature/<module>-<task>`). No direct push to protected branches, no force push/shared reset. If plan permits, enforce PR review and passing CI; otherwise use team agreement. Release via reviewed develop→main PR. Keep one package manager and lockfile. Do not commit `.env*` except `.env.example`, `node_modules`, build outputs, uploads, PII or real invoices. Add appropriate gitignore during scaffold.
+
+## Work ownership
+Work in feature folder, module route handlers and module tests. Shared UI/tokens, schema/types, storage/AI adapter and migrations require coordination. Verify owns AI extraction schema implementation; other modules consume common interface. Lead approves contracts and migration sequencing. Keep PRs small, descriptive and runnable. Update develop frequently (merge or local rebase before pushing; avoid rewriting shared history). Resolve conflicts with module owner. No drive-by refactors or dependency upgrades during week.
+
+## PR checklist
+Describe user outcome, scope, linked acceptance IDs, tests run and results, screenshots of UI using synthetic data, migrations/contract changes, privacy implications, known limitations and rollback/forward-fix. Reviewer checks owner isolation, error states, accessibility, no stub success, no fabricated AI output. If a test cannot run, state why. No unreviewed migration in shared staging. Lead updates handover docs with agreed changes.
