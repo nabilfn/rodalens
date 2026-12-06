@@ -36,6 +36,26 @@ export const KNOWN_CATEGORY_CODES = [
 export const categoryCodeSchema = z.enum(KNOWN_CATEGORY_CODES);
 
 // ---------------------------------------------------------------------------
+// Money helpers (integer sen only) — declared before schemas that use them
+// ---------------------------------------------------------------------------
+
+export const MAX_MONEY_SEN = 2_000_000_000; // RM20,000,000.00 API bound
+
+export function assertSafeMoney(sen: number, field = "amount"): void {
+  if (!Number.isInteger(sen) || sen < 0 || sen > MAX_MONEY_SEN) {
+    throw new RangeError(`${field} must be a nonnegative integer sen within bounds`);
+  }
+}
+
+export function formatRm(sen: number): string {
+  const negative = sen < 0;
+  const abs = Math.abs(sen);
+  const ringgit = Math.floor(abs / 100);
+  const senPart = String(abs % 100).padStart(2, "0");
+  return `${negative ? "-" : ""}RM${ringgit.toLocaleString("en-MY")}.${senPart}`;
+}
+
+// ---------------------------------------------------------------------------
 // Vehicle (foundation smoke path)
 // ---------------------------------------------------------------------------
 
@@ -68,6 +88,108 @@ export const vehicleDtoSchema = z.object({
   updatedAt: z.string(),
 });
 export type VehicleDto = z.infer<typeof vehicleDtoSchema>;
+
+// ---------------------------------------------------------------------------
+// Odometer readings
+// ---------------------------------------------------------------------------
+
+export const createOdometerSchema = z.object({
+  km: z.number().int().min(0).max(2_000_000),
+  observedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+  source: z.enum(["manual", "service"]).default("manual"),
+  note: z.string().trim().max(300).nullable().optional(),
+  // Explicit correction: allows a reading earlier than the latest one, but
+  // must be flagged so the UI can show it as a correction, not a typo.
+  isCorrection: z.boolean().default(false),
+}).strict();
+export type CreateOdometerInput = z.infer<typeof createOdometerSchema>;
+
+export const odometerDtoSchema = z.object({
+  id: z.string().uuid(),
+  vehicleId: z.string().uuid(),
+  km: z.number().int(),
+  observedAt: z.string(),
+  source: z.enum(["manual", "service"]),
+  note: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type OdometerDto = z.infer<typeof odometerDtoSchema>;
+
+// ---------------------------------------------------------------------------
+// Service records (manual entry; document-linked records come via writeback)
+// ---------------------------------------------------------------------------
+
+export const createServiceRecordSchema = z.object({
+  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+  odometerKm: z.number().int().min(0).max(2_000_000).nullable().optional(),
+  categoryCode: categoryCodeSchema,
+  description: z.string().trim().min(1).max(500),
+  partBrand: z.string().trim().max(100).nullable().optional(),
+  partNumber: z.string().trim().max(100).nullable().optional(),
+  costSen: z.number().int().min(0).max(MAX_MONEY_SEN).nullable().optional(),
+}).strict();
+export type CreateServiceRecordInput = z.infer<typeof createServiceRecordSchema>;
+
+export const serviceRecordDtoSchema = z.object({
+  id: z.string().uuid(),
+  vehicleId: z.string().uuid(),
+  serviceDate: z.string(),
+  odometerKm: z.number().int().nullable(),
+  categoryCode: z.string(),
+  description: z.string(),
+  partBrand: z.string().nullable(),
+  partNumber: z.string().nullable(),
+  costSen: z.number().int().nullable(),
+  provenance: z.enum(["self_reported", "document_supported"]),
+  createdAt: z.string(),
+});
+export type ServiceRecordDto = z.infer<typeof serviceRecordDtoSchema>;
+
+// ---------------------------------------------------------------------------
+// Maintenance reminders (computed; rules provenance exposed to the user)
+// ---------------------------------------------------------------------------
+
+export const maintenanceRuleDtoSchema = z.object({
+  id: z.string().uuid(),
+  make: z.string(),
+  model: z.string(),
+  categoryCode: z.string(),
+  intervalKm: z.number().int().nullable(),
+  intervalMonths: z.number().int().nullable(),
+  sourceTitle: z.string(),
+  sourceUrl: z.string().nullable(),
+  sourceDate: z.string().nullable(),
+  verificationStatus: z.enum(["unverified", "verified", "rejected"]),
+  notes: z.string().nullable(),
+});
+export type MaintenanceRuleDto = z.infer<typeof maintenanceRuleDtoSchema>;
+
+export const maintenanceStatusSchema = z.enum(["due", "upcoming", "ok", "unknown"]);
+export type MaintenanceStatus = z.infer<typeof maintenanceStatusSchema>;
+
+export const maintenanceReminderDtoSchema = z.object({
+  categoryCode: z.string(),
+  status: maintenanceStatusSchema,
+  /** Which trigger made it due, when known. */
+  basis: z.enum(["distance", "time", "both", "none"]),
+  lastServiceDate: z.string().nullable(),
+  lastServiceOdometerKm: z.number().int().nullable(),
+  /** Latest confirmed odometer reading at/around evaluation. */
+  latestReadingKm: z.number().int().nullable(),
+  latestReadingDate: z.string().nullable(),
+  distanceSinceKm: z.number().int().nullable(),
+  monthsSince: z.number().int().nullable(),
+  intervalKm: z.number().int().nullable(),
+  intervalMonths: z.number().int().nullable(),
+  /** Never an inferred precise mileage — null when unknown. */
+  estimatedDueKm: z.number().int().nullable(),
+  estimatedDueDate: z.string().nullable(),
+  ruleId: z.string().uuid().nullable(),
+  sourceTitle: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+  note: z.string().nullable(),
+});
+export type MaintenanceReminderDto = z.infer<typeof maintenanceReminderDtoSchema>;
 
 // ---------------------------------------------------------------------------
 // Documents / uploads (guardrails; storage wiring owned by later modules)
@@ -115,21 +237,5 @@ export async function sniffUpload(file: Blob): Promise<{ ok: true } | { ok: fals
 }
 
 // ---------------------------------------------------------------------------
-// Money helpers (integer sen only)
+// Money helpers moved above; see top of file
 // ---------------------------------------------------------------------------
-
-export const MAX_MONEY_SEN = 2_000_000_000; // RM20,000,000.00 API bound
-
-export function assertSafeMoney(sen: number, field = "amount"): void {
-  if (!Number.isInteger(sen) || sen < 0 || sen > MAX_MONEY_SEN) {
-    throw new RangeError(`${field} must be a nonnegative integer sen within bounds`);
-  }
-}
-
-export function formatRm(sen: number): string {
-  const negative = sen < 0;
-  const abs = Math.abs(sen);
-  const ringgit = Math.floor(abs / 100);
-  const senPart = String(abs % 100).padStart(2, "0");
-  return `${negative ? "-" : ""}RM${ringgit.toLocaleString("en-MY")}.${senPart}`;
-}

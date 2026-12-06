@@ -1,0 +1,91 @@
+import { createSupabaseServerClient, requireAuthenticatedUser } from "@/lib/supabase/server";
+import { ApiError } from "@/lib/api/envelope";
+import type { CreateOdometerInput, OdometerDto } from "@/lib/validation/schemas";
+import type { OdometerReadingRow } from "@/types/database";
+
+function toDto(row: OdometerReadingRow): OdometerDto {
+  return {
+    id: row.id,
+    vehicleId: row.vehicle_id,
+    km: row.km,
+    observedAt: row.observed_at,
+    source: row.source,
+    note: row.note,
+    createdAt: row.created_at,
+  };
+}
+
+async function getOwnedVehicleRow(vehicleId: string) {
+  const user = await requireAuthenticatedUser();
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("vehicles")
+    .select("id, owner_id")
+    .eq("id", vehicleId)
+    .maybeSingle();
+  if (error) throw new ApiError("INTERNAL_ERROR", "Could not check vehicle.");
+  if (!data || data.owner_id !== user.id) {
+    throw new ApiError("NOT_FOUND", "Vehicle not found.");
+  }
+  return { user, supabase };
+}
+
+export async function listOdometer(vehicleId: string): Promise<OdometerDto[]> {
+  const { supabase } = await getOwnedVehicleRow(vehicleId);
+  const { data, error } = await supabase
+    .from("odometer_readings")
+    .select("*")
+    .eq("vehicle_id", vehicleId)
+    .order("observed_at", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw new ApiError("INTERNAL_ERROR", "Could not load odometer history.");
+  return (data as OdometerReadingRow[]).map(toDto);
+}
+
+/**
+ * Latest confirmed chronological reading, not max(km): a correction recorded
+ * later must not hide that the newest trusted value is lower.
+ */
+export async function latestReading(vehicleId: string): Promise<OdometerDto | null> {
+  const readings = await listOdometer(vehicleId);
+  // listOdometer is newest-first by observed_at; first row wins.
+  return readings[0] ?? null;
+}
+
+export async function addOdometerReading(
+  vehicleId: string,
+  input: CreateOdometerInput,
+): Promise<OdometerDto> {
+  const { user, supabase } = await getOwnedVehicleRow(vehicleId);
+
+  if (!input.isCorrection) {
+    const previous = await latestReading(vehicleId);
+    if (previous && input.km < previous.km) {
+      // DATABASE_SCHEMA: reject backwards readings unless explicit correction.
+      throw new ApiError(
+        "CONFLICT",
+        `Reading of ${input.km} km is earlier than the latest recorded value of ${previous.km} km. Record it as a correction with a note if this is intentional.`,
+        { km: "backwards_reading" },
+      );
+    }
+  } else if (!input.note || input.note.trim().length === 0) {
+    throw new ApiError("VALIDATION_ERROR", "A correction requires a note explaining it.", {
+      note: "required_for_correction",
+    });
+  }
+
+  const { data, error } = await supabase
+    .from("odometer_readings")
+    .insert({
+      owner_id: user.id,
+      vehicle_id: vehicleId,
+      km: input.km,
+      observed_at: input.observedAt,
+      source: input.source,
+      note: input.note ?? null,
+    })
+    .select("*")
+    .single();
+  if (error) throw new ApiError("INTERNAL_ERROR", "Could not save the reading.");
+  return toDto(data as OdometerReadingRow);
+}
