@@ -9,7 +9,6 @@ import { ApiError } from "@/lib/api/envelope";
 const OWNER = "singleton-owner";
 const nowIso = "2026-12-06T00:00:00Z";
 
-let snapshotCounter = 0;
 
 function baseTables(): Record<string, Row[]> {
   return {
@@ -46,11 +45,7 @@ function acceptInput(overrides: Partial<Record<string, unknown>> = {}): Record<s
 }
 
 describe("acceptQuote (acceptance R1)", () => {
-  beforeEach(() => {
-    snapshotCounter = 0;
-    sharedMock().__setTables(baseTables());
-    // Patch insert to generate snapshot ids deterministically
-  });
+  beforeEach(() => sharedMock().__setTables(baseTables()));
 
   it("creates an immutable snapshot with only selected lines", async () => {
     const { snapshotId } = await acceptQuote("s-1", acceptInput() as never);

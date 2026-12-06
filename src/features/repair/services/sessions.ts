@@ -42,7 +42,7 @@ async function getOwnedSessionRow(sessionId: string) {
 }
 
 export async function listSessions(): Promise<SessionDto[]> {
-  const user = await requireAuthenticatedUser();
+  await requireAuthenticatedUser(); // auth gate; RLS scopes rows to the owner
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("repair_sessions")
