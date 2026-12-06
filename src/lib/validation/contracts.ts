@@ -55,6 +55,7 @@ export const sessionDtoSchema = z.object({
   activeQuoteId: z.string().uuid().nullable(),
   acceptedQuoteId: z.string().uuid().nullable(),
   acceptedSnapshotId: z.string().uuid().nullable(),
+  closeReason: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

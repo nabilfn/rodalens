@@ -22,6 +22,7 @@ function toSessionDto(row: RepairSessionRow): SessionDto {
     activeQuoteId: row.active_quote_id,
     acceptedQuoteId: row.accepted_quote_id,
     acceptedSnapshotId: row.accepted_snapshot_id,
+    closeReason: row.close_reason,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
