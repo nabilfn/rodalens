@@ -58,17 +58,21 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
           }),
         }) as never,
       update: (payload: Row) => {
+        const applyUpdate = (pred: (r: Row) => boolean): Row | null => {
+          const target = (tables[table] ??= []).find(pred);
+          if (target) Object.assign(target, payload);
+          return target ?? null;
+        };
+        const sel = (pred: (r: Row) => boolean) => ({
+          select: () => ({
+            single: async () => ({ data: applyUpdate(pred), error: null }),
+            maybeSingle: async () => ({ data: applyUpdate(pred), error: null }),
+          }),
+        });
         return {
           eq: (c1: string, v1: unknown) => ({
-            eq: (c2: string, v2: unknown) => ({
-              select: () => ({
-                single: async () => {
-                  const target = (tables[table] ??= []).find((r) => r[c1] === v1 && r[c2] === v2);
-                  if (target) Object.assign(target, payload);
-                  return { data: target ?? null, error: null };
-                },
-              }),
-            }),
+            ...sel((r) => r[c1] === v1),
+            eq: (c2: string, v2: unknown) => sel((r) => r[c1] === v1 && r[c2] === v2),
           }),
         } as never;
       },
