@@ -4,22 +4,23 @@
 
 Your car. Your clarity. A consumer-first Malaysian automotive service transparency platform, previously called BengkelOS.
 
-## Status — foundation
+## Status — solo development, all P0 phases implemented (2026-12-06)
 
-This repository is at the **foundation acceptance gate**. The shared
-architecture, authentication, database migration with RLS, app shell and one
-real smoke path (vehicle create/read) are implemented. Garage, Verify, Repair
-and Protect are **explicit scaffolds** — they show honest "not implemented"
-states and return 501-style stubs where applicable; no fake data or actions.
+All four modules are implemented as real vertical slices with 70 passing unit
+tests and a passing production build. **Not yet verified against a live
+database** — no Supabase credentials existed in this environment; the required
+verification checklist is in `docs/TEST_EVIDENCE.md`. Read
+`docs/RELEASE_READINESS_REPORT.md` before any pilot or deployment decision.
 
 | Area | Status |
 |---|---|
-| Auth (email/password, Supabase SSR) | Working — sign-up/sign-in/sign-out, session refresh middleware, protected routes |
-| App shell (responsive nav, tokens) | Working |
-| Initial migration + RLS + private storage policies | Written, not yet applied to a Supabase project |
-| Vehicle API smoke path (`/api/v1/vehicles`) | Working (requires configured Supabase) |
-| Garage / Verify / Repair / Protect modules | Scaffolds only |
-| AI extraction | Interface + validation only; adapter reports unconfigured, no provider wired |
+| Auth (email/password, Supabase SSR) | Implemented; live-DB verification pending |
+| Garage | Vehicles, odometer log with correction flow, service history, sourced maintenance due logic |
+| Verify | Manual quote entry, sen-exact totals reconciliation, deterministic evidence engine (policy v1), honest insufficient-evidence states |
+| Repair | Session state machine, immutable acceptance snapshots, idempotency keys |
+| Protect | Invoice entry, deterministic reconciliation (matched/changed/added/removed/ambiguous), reviewed close with idempotent service writeback |
+| AI extraction | Interface + validation only; adapter reports unconfigured honestly, manual entry is the working path |
+| Migration + RLS | Written (`supabase/migrations/0001_init.sql`), never applied to a live project |
 
 > Original documentation pack is preserved: `docs/` (PRD, architecture, schema,
 > contracts, design system, module prompts), `MASTER_PROMPT.md`,
@@ -55,11 +56,12 @@ states and return 501-style stubs where applicable; no fake data or actions.
 ## Routes
 
 - `/` landing, `/login`, `/signup` (public)
-- `/app` overview (protected), `/app/garage`, `/app/verify`, `/app/repair`,
-  `/app/protect` — scaffolds
-- API: `GET/POST /api/v1/vehicles`, `GET/PATCH /api/v1/vehicles/{id}`,
-  `GET /api/v1/health` (protected, owner-scoped, typed envelope). Other
-  contract routes are intentionally absent until their modules implement them.
+- `/app` overview (protected), `/app/garage[/vehicleId]`, `/app/verify`,
+  `/app/repair[/sessionId]`, `/app/protect[/sessionId]`
+- API (`/api/v1`, owner-scoped, typed envelope): vehicles CRUD, odometer,
+  services, maintenance, document upload, quotes + confirm, session
+  create/detail/transition/accept/close/reconcile, invoices + confirm,
+  document extract, health.
 
 ## Guardrails
 
