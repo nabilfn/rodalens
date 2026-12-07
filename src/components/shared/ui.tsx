@@ -143,3 +143,11 @@ export function SectionHeading({ title, action }: { title: string; action?: Reac
     </div>
   );
 }
+
+export function ErrorState({ message }: { message: string }) {
+  return (
+    <div role="alert" className="rounded-card border border-danger/40 bg-danger-soft p-4 text-sm text-danger">
+      {message}
+    </div>
+  );
+}
