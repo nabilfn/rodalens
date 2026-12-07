@@ -305,7 +305,7 @@ export async function closeSession(
   // Validate reconciliation refers to the current accepted snapshot.
   const { data: rec } = await supabase
     .from("reconciliations")
-    .select("id, snapshot_id, reviewed_at")
+    .select("id, snapshot_id, reviewed_at, owner_id, invoice_id")
     .eq("id", input.reconciliationId)
     .maybeSingle();
   if (!rec || (rec as ReconciliationRow).owner_id !== user.id) {

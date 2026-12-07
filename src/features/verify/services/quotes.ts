@@ -1,5 +1,6 @@
 import { createSupabaseServerClient, requireAuthenticatedUser } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/api/envelope";
+import { transitionSession } from "@/features/repair/services/sessions";
 import { getAiAdapter, type ExtractionResult, type DocumentKind } from "@/lib/ai/adapter";
 import { sniffUpload, validateUpload, MAX_LINES_PER_DOCUMENT, MAX_MONEY_SEN } from "@/lib/validation/schemas";
 import { z } from "zod";
@@ -239,8 +240,18 @@ export async function confirmQuote(quoteId: string): Promise<{ id: string; state
     .eq("state", "draft");
   if (error) throw new ApiError("CONFLICT", "Quote was already changed. Reload and retry.");
 
-  // Session transition draft → quoted happens in Phase 3 (Repair owns the
-  // state machine); confirm stores state only here.
+  // Session transition draft → quoted on first confirmed quote (INTEGRATION
+  // CONTRACT: "draft → quoted when first quote confirmed"). Repair owns the
+  // transition rules; call its state service through the shared transition
+  // function with optimistic expected status.
+  const { data: session } = await supabase
+    .from("repair_sessions")
+    .select("id, owner_id, status")
+    .eq("id", quote.session_id)
+    .maybeSingle();
+  if (session && session.owner_id === user.id && session.status === "draft") {
+    await transitionSession(quote.session_id as string, "quoted", "draft");
+  }
 
   return {
     id: quote.id as string,
@@ -304,4 +315,30 @@ export async function extractQuoteFromDocument(
     await supabase.from("documents").update({ processing_status: "failed" }).eq("id", documentId);
     throw error; // AiUnavailableError etc. mapped by envelope
   }
+}
+
+export async function listQuoteLines(quoteId: string): Promise<Array<{ id: string; label: string; quantity: number; unitSen: number | null; lineTotalSen: number; categoryCode: string | null }>> {
+  const user = await requireAuthenticatedUser();
+  const supabase = await createSupabaseServerClient();
+  const { data: quote } = await supabase
+    .from("quotes")
+    .select("id, owner_id")
+    .eq("id", quoteId)
+    .maybeSingle();
+  if (!quote || quote.owner_id !== user.id) {
+    throw new ApiError("NOT_FOUND", "Quote not found.");
+  }
+  const { data, error } = await supabase
+    .from("quote_lines")
+    .select("id, label, quantity, unit_sen, line_total_sen, category_code")
+    .eq("quote_id", quoteId);
+  if (error) throw new ApiError("INTERNAL_ERROR", "Could not load quote lines.");
+  return ((data as Array<Record<string, unknown>>) ?? []).map((l) => ({
+    id: l.id as string,
+    label: l.label as string,
+    quantity: Number(l.quantity),
+    unitSen: (l.unit_sen as number | null) ?? null,
+    lineTotalSen: l.line_total_sen as number,
+    categoryCode: (l.category_code as string | null) ?? null,
+  }));
 }
