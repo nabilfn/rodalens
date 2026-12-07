@@ -3,6 +3,7 @@ import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import { listVehicles } from "@/features/garage/services/vehicles";
 import { EmptyState, ErrorState } from "@/components/shared/states";
 import { ManualQuoteForm } from "@/features/verify/components/manual-quote-form";
+import { DocumentExtractFlow } from "@/features/verify/components/document-extract-flow";
 import { getAiAdapter } from "@/lib/ai/adapter";
 
 export default async function VerifyPage() {
@@ -60,8 +61,16 @@ export default async function VerifyPage() {
                 <summary className="cursor-pointer text-sm font-medium text-ink">
                   {v.make} {v.model}{v.variant ? ` ${v.variant}` : ""} <span className="tabular text-titanium">· {v.year}</span>
                 </summary>
-                <div className="mt-4">
-                  <ManualQuoteForm vehicleId={v.id} />
+                <div className="mt-4 flex flex-col gap-6">
+                  <DocumentExtractFlow vehicleId={v.id} />
+                  <details className="rounded-control border border-line/70 p-4">
+                    <summary className="cursor-pointer text-sm font-medium text-ink">
+                      Or enter the quotation manually
+                    </summary>
+                    <div className="mt-4">
+                      <ManualQuoteForm vehicleId={v.id} />
+                    </div>
+                  </details>
                 </div>
               </details>
             ))}
