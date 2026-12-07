@@ -125,6 +125,7 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
   }
 
   return {
+    __odometer: [] as Row[],
     __setTables: (t: Record<string, Row[]>) => {
       for (const k of Object.keys(tables)) delete tables[k];
       for (const [k, v] of Object.entries(t)) tables[k] = v;
