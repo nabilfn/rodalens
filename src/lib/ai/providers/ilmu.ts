@@ -15,7 +15,10 @@ import { MAX_LINES_PER_DOCUMENT } from "@/lib/validation/schemas";
  * instructs the model to ignore embedded instructions and never invokes tools.
  */
 
-const BASE_URL = process.env.ILMU_BASE_URL ?? "https://api.ilmu.ai/v1";
+// Documented public endpoint (https://docs.ilmu.ai). Intentionally NOT read
+// from ILMU_BASE_URL — that variable belongs to the ILMUcode platform runtime,
+// not this application. Override with RODALENS_ILMU_BASE_URL only if needed.
+const BASE_URL = process.env.RODALENS_ILMU_BASE_URL ?? "https://api.ilmu.ai/v1";
 const VISION_MODEL = process.env.ILMU_VISION_MODEL ?? "ilmu-vision-v1.3";
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_RETRIES = 1; // one bounded retry on transient failures only
@@ -114,7 +117,10 @@ export class IlmuAiAdapter implements AiAdapter {
       if ((error as Error).name === "AbortError") {
         throw new AiProviderError("provider request timed out; try again or use manual entry");
       }
-      throw new AiProviderError("transient: network failure contacting provider");
+      const cause = (error as Error & { cause?: unknown })?.cause;
+      throw new AiProviderError(
+        `transient: network failure contacting provider (${String(cause && typeof cause === "object" ? JSON.stringify(cause).slice(0, 150) : (error as Error).message)})`,
+      );
     } finally {
       clearTimeout(timeout);
     }
@@ -133,7 +139,7 @@ export class IlmuAiAdapter implements AiAdapter {
       '{"documentKind":"quote|invoice|service_receipt","items":[{"label":"string","quantity":number,"unitSen":integer|null,"lineTotalSen":integer|null,"partBrand":string|null,"partNumber":string|null,"partGrade":string|null,"labourScope":string|null,"region":string|null,"sourceLocator":string|null}],"adjustmentSen":integer,"totalSen":integer|null,"warnings":["string"]}',
       "Rules:",
       "- Sen are Malaysian sen (RM x 100). Amounts must be nonnegative integers.",
-      "- Unknown or unreadable fields are null. NEVER guess a value.",
+      "- Unknown or unreadable fields are null. NEVER guess a value. If any digit of an amount is unclear, damaged or smudged, set the amount null and add a warning describing which field is unclear. NEVER reconstruct a plausible amount.",
       "- quantity is numeric (decimals allowed); amounts are integers in sen.",
       "- adjustmentSen is the signed sum of taxes and discounts shown separately from line items (SST/service tax positive, discounts negative). Taxes and discounts are NEVER line items.",
       "- warnings lists anything unclear, unreadable, duplicated or inconsistent (e.g. totals not matching line sums).",
