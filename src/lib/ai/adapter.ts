@@ -10,6 +10,8 @@ import { MAX_LINES_PER_DOCUMENT } from "@/lib/validation/schemas";
  * input. Never silently substitute invented analyses.
  */
 
+import { IlmuAiAdapter } from "@/lib/ai/providers/ilmu";
+
 export type DocumentKind = "quote" | "invoice" | "service_receipt";
 
 export const extractedItemSchema = z.object({
@@ -80,16 +82,16 @@ export class UnconfiguredAiAdapter implements AiAdapter {
 }
 
 export function getAiAdapter(): AiAdapter {
-  const provider = process.env.AI_PROVIDER;
-  const key = process.env.AI_API_KEY;
-  const model = process.env.AI_MODEL;
-  // Provider wiring requires owner selection + credentials (LIVE_INTEGRATION
-  // plan step 4). Until then every request reports honestly as unavailable;
-  // manual entry remains the working path. No fabricated extractions.
+  const provider = process.env.AI_PROVIDER?.trim().toLowerCase();
+  const key = process.env.AI_API_KEY?.trim();
+  const model = process.env.AI_MODEL?.trim();
   if (!provider || !key) {
     return new UnconfiguredAiAdapter();
   }
-  // Supported providers are wired in providers/<name>.ts once the owner
-  // selects one. Unknown values fail closed rather than guessing.
+  // Selected provider: ILMU (https://docs.ilmu.ai), wired by the owner.
+  // Unknown values fail closed rather than guessing.
+  if (provider === "ilmu") {
+    return new IlmuAiAdapter(key, model ?? "ilmu-vision-v1.3");
+  }
   return new UnconfiguredAiAdapter();
 }

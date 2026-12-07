@@ -70,6 +70,7 @@ create table documents (
   processing_status processing_status not null default 'uploaded',
   consent_at timestamptz,
   created_at timestamptz not null default now(),
+  unique (id, owner_id),
   foreign key (vehicle_id, owner_id) references vehicles (id, owner_id) on delete cascade
 );
 create index documents_owner_idx on documents (owner_id, created_at);
@@ -89,6 +90,7 @@ create table repair_sessions (
   close_reason text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  unique (id, owner_id),
   foreign key (vehicle_id, owner_id) references vehicles (id, owner_id) on delete cascade
 );
 create index sessions_owner_idx on repair_sessions (owner_id, status, created_at);
@@ -107,6 +109,7 @@ create table quotes (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (session_id, version),
+  unique (id, owner_id),
   foreign key (session_id, owner_id) references repair_sessions (id, owner_id) on delete cascade,
   foreign key (document_id, owner_id) references documents (id, owner_id) on delete set null
 );
@@ -145,6 +148,7 @@ create table invoices (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (session_id, version),
+  unique (id, owner_id),
   foreign key (session_id, owner_id) references repair_sessions (id, owner_id) on delete cascade,
   foreign key (document_id, owner_id) references documents (id, owner_id) on delete set null
 );
@@ -205,6 +209,7 @@ create table approval_snapshots (
   recorded_by_owner boolean not null default true,
   supersedes_snapshot_id uuid references approval_snapshots (id),
   created_at timestamptz not null default now(),
+  unique (id, owner_id),
   foreign key (session_id, owner_id) references repair_sessions (id, owner_id) on delete cascade
 );
 create index snapshots_session_idx on approval_snapshots (session_id, accepted_at);

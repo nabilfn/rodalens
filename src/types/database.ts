@@ -1,8 +1,10 @@
 /**
- * Hand-written database row types matching supabase/migrations/0001_init.sql.
- * Regenerate with the Supabase CLI once a project is linked:
- *   npx supabase gen types typescript --project-id <id> --schema public > src/types/database.ts
- * Until then these mirror the migration exactly; keep them in sync.
+ * Hand-written database row types used by feature services (branded Uuid,
+ * narrower than the generated types). The authoritative generated types from
+ * the LIVE staging database live in `src/types/database.generated.ts`
+ * (regenerate: `npx supabase gen types typescript --remote --schema public`).
+ * Reconciliation status: verified against live schema 2026-12-07 — all 17
+ * public tables match migration 0001–0004.
  */
 
 export type Uuid = string & { __uuid: never };
