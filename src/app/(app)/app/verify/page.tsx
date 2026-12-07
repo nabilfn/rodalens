@@ -1,85 +1,102 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
-import { listVehicles } from "@/features/garage/services/vehicles";
-import { EmptyState, ErrorState } from "@/components/shared/states";
-import { ManualQuoteForm } from "@/features/verify/components/manual-quote-form";
-import { DocumentExtractFlow } from "@/features/verify/components/document-extract-flow";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getAiAdapter } from "@/lib/ai/adapter";
+import { PageHeader, Card, btnSecondary, StatusChip } from "@/components/shared/ui";
+import { DocumentExtractFlow } from "@/features/verify/components/document-extract-flow";
+import { ManualQuoteForm } from "@/features/verify/components/manual-quote-form";
 
 export default async function VerifyPage() {
   await requireAuthenticatedUser();
+  const supabase = await createSupabaseServerClient();
+  const cookieStore = await cookies();
+  const requested = cookieStore.get("rl_vehicle")?.value ?? null;
+
+  const { data: vehicles } = await supabase
+    .from("vehicles")
+    .select("id, make, model, variant, year")
+    .is("archived_at", null)
+    .order("created_at", { ascending: true });
+  const list = (vehicles ?? []) as Array<{ id: string; make: string; model: string; variant: string | null; year: number }>;
+  const active = list.find((v) => v.id === requested) ?? list[0] ?? null;
   const adapter = getAiAdapter();
 
-  let vehicles: Awaited<ReturnType<typeof listVehicles>> = [];
-  let loadError: string | null = null;
-  try {
-    vehicles = await listVehicles();
-  } catch {
-    loadError = "Could not load your vehicles. Add one in the Garage first.";
-  }
-
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-xl font-semibold text-ink">Verify</h1>
-        <p className="mt-1 text-sm text-titanium">
-          Enter a workshop quotation and compare it against sourced local evidence.
-        </p>
-      </header>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        kicker="Intelligence · step 1 of 3"
+        title="Verify a quotation"
+        subtitle="Upload or enter a workshop quotation, review every extracted line, then confirm. Analysis compares against sourced evidence — where evidence is missing, we say so."
+        actions={
+          <>
+            <Link href="/app/compare" className={btnSecondary}>Compare quotations</Link>
+            <Link href="/app/repair" className={btnSecondary}>Repair sessions</Link>
+          </>
+        }
+      />
 
-      <section aria-labelledby="ai-status-heading" className="rounded-card border border-line bg-white p-4 text-sm">
-        <h2 id="ai-status-heading" className="sr-only">Document analysis status</h2>
-        {adapter.configured ? (
-          <p className="text-ink">
-            Document analysis is available. Photos/PDFs are processed server-side only after your explicit action; manual entry always remains available.
-          </p>
-        ) : (
-          <p className="text-ink">
-            <span className="font-medium">Document analysis is not configured.</span> Quotations
-            can be entered manually below — the full workflow works without it. Upload and AI
-            extraction will be enabled when a provider is configured.
-          </p>
-        )}
-      </section>
+      {/* Step indicator */}
+      <ol className="flex flex-wrap gap-2 text-sm">
+        {[
+          { n: 1, label: "Upload or enter", active: true },
+          { n: 2, label: "Review & correct", active: false },
+          { n: 3, label: "Confirm & analyse", active: false },
+        ].map((s) => (
+          <li
+            key={s.n}
+            aria-current={s.active ? "step" : undefined}
+            className={`flex min-h-10 items-center gap-2 rounded-chip px-4 py-2 ring-1 ${
+              s.active ? "bg-obsidian font-medium text-white ring-obsidian" : "bg-white text-ink-soft ring-line"
+            }`}
+          >
+            <span className="tabular">{s.n}</span> {s.label}
+          </li>
+        ))}
+      </ol>
 
-      {loadError && <ErrorState message={loadError} />}
-      {!loadError && vehicles.length === 0 && (
-        <EmptyState message="No vehicles found. Create a vehicle in the Garage first — quotations are always tied to one of your vehicles." />
+      {list.length === 0 ? (
+        <Card>
+          <p className="text-sm text-ink">Add a vehicle in the Garage first — quotations are always tied to one of your vehicles.</p>
+          <div className="mt-3"><Link href="/app/garage" className={btnSecondary}>Go to Garage</Link></div>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="kicker">Selected vehicle</p>
+                <p className="mt-1 text-sm font-medium text-ink">
+                  {active!.make} {active!.model}{active!.variant ? ` ${active!.variant}` : ""}
+                  <span className="tabular text-ink-soft"> · {active!.year}</span>
+                </p>
+              </div>
+              <StatusChip
+                tone={adapter.configured ? "success" : "neutral"}
+                icon={adapter.configured ? "✓" : "○"}
+                label={adapter.configured ? "AI analysis available" : "Manual entry only (no AI provider)"}
+              />
+            </div>
+          </Card>
+
+          <section aria-labelledby="upload-heading" className="flex flex-col gap-4">
+            <h2 id="upload-heading" className="text-base font-semibold text-ink">Upload a photo or PDF of the quotation</h2>
+            <div className="rounded-card border border-line bg-white p-6">
+              <DocumentExtractFlow vehicleId={active!.id} />
+            </div>
+          </section>
+
+          <section aria-labelledby="manual-heading" className="flex flex-col gap-4">
+            <h2 id="manual-heading" className="text-base font-semibold text-ink">Or enter it manually</h2>
+            <div className="rounded-card border border-line bg-white p-6">
+              <ManualQuoteForm vehicleId={active!.id} />
+            </div>
+          </section>
+        </>
       )}
 
-      {vehicles.length > 0 && (
-        <section aria-labelledby="entry-heading" className="rounded-card border border-line bg-white p-6">
-          <h2 id="entry-heading" className="text-base font-semibold text-ink">
-            Manual quotation entry
-          </h2>
-          <p className="mt-1 text-sm text-titanium">
-            Enter the quotation lines exactly as printed. You will confirm the draft before any analysis.
-          </p>
-          <div className="mt-4 flex flex-col gap-8">
-            {vehicles.map((v) => (
-              <details key={v.id} className="rounded-control border border-line/70 p-4">
-                <summary className="cursor-pointer text-sm font-medium text-ink">
-                  {v.make} {v.model}{v.variant ? ` ${v.variant}` : ""} <span className="tabular text-titanium">· {v.year}</span>
-                </summary>
-                <div className="mt-4 flex flex-col gap-6">
-                  <DocumentExtractFlow vehicleId={v.id} />
-                  <details className="rounded-control border border-line/70 p-4">
-                    <summary className="cursor-pointer text-sm font-medium text-ink">
-                      Or enter the quotation manually
-                    </summary>
-                    <div className="mt-4">
-                      <ManualQuoteForm vehicleId={v.id} />
-                    </div>
-                  </details>
-                </div>
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <p className="text-xs text-titanium">
-        RodaLens never labels a workshop dishonest and does not diagnose mechanical faults. Evidence-based comparisons are informational. <Link href="/app" className="underline">Back to overview</Link>
+      <p className="text-xs text-ink-soft">
+        RodaLens never labels a workshop dishonest and does not diagnose mechanical faults. Evidence-based comparisons are informational; you make every decision.
       </p>
     </div>
   );

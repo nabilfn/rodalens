@@ -21,6 +21,7 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
     return filters.every(([op, col, val]) => {
       if (op === "eq") return row[col] === val;
       if (op === "is") return val === null ? row[col] === null || row[col] === undefined : row[col] === val;
+      if (op === "in") return Array.isArray(val) && (val as unknown[]).includes(row[col]);
       return true;
     });
   }
@@ -107,6 +108,11 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
       },
       is: (col: string, val: unknown) => {
         filters.push(["is", col, val]);
+        return chain;
+      },
+      in: (col: string, values: unknown[]) => {
+        // Support IN filtering by expanding into a membership predicate.
+        filters.push(["in", col, values]);
         return chain;
       },
       order: (col?: string, opts?: { ascending?: boolean }) => {
