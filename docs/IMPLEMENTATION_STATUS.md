@@ -1,28 +1,53 @@
 # Implementation status
 
-Updated: 2026-12-06. Solo development per `docs/SOLO_DEVELOPMENT_PLAN.md`.
+Updated: 2026-12-07 (live-integration baseline reconciliation). Evidence corrected against actual source, commits and fresh check runs — statuses distinguish *implemented & locally verified* from *live-DB / deployed / pilot verified*, which remain separate gates.
 
-| Phase | Scope | Status | Commit | Gate evidence |
+## Environment facts (2026-12-07)
+
+- Node v25.7.0 (local). v25 is Current, not LTS. **Before deployment, run CI/build on Node 22 LTS** (the CI workflow already pins 22) and record that as the supported runtime.
+- Remote `origin` = github.com/nabilfn/rodalens. Remote `main` tip = `af34e43` ("first commit", appends `# rodalens` to README) — this commit is shared by local and remote; **the full phase history has NOT been pushed** (all phase commits are local-only pending owner authorisation). Verified via `git log origin/main`.
+- Fresh gate run 2026-12-07: `npm run lint` PASS (0 problems) · `npx tsc --noEmit` PASS (after clearing a stale `.next` cache; the transient `.next/types/validator.ts` error was a build artefact, not source) · Vitest **70/70 PASS** (10 files) · `npm run build` PASS.
+
+## Phase / feature states
+
+| Phase | Scope | Status | Commit | Evidence level |
 |---|---|---|---|---|
-| Foundation | Auth, shell, migration+RLS, shared libs, vehicle smoke path | DONE | `3795a5b` | lint/typecheck/unit 16/16/build PASS; e2e skipped (no creds) |
-| Audit + plan | `SOLO_DEVELOPMENT_PLAN.md` | DONE | (docs) | checks recorded in plan |
-| 1 — Garage | Vehicle CRUD UI, odometer log with correction flow, service records, sourced maintenance reminders (time vs distance), APIs for odometer/services/maintenance | DONE | `37439f3` | lint 0 problems, typecheck OK, unit 28/28, build PASS |
-| 2 — Verify | Document upload, AI extraction, manual quote entry, draft→confirm, evidence engine | NOT STARTED | — | — |
-| 3 — Repair | Sessions, quote versioning, acceptance snapshots, idempotency | NOT STARTED | — | — |
-| 4 — Protect | Invoice extraction, reconciliation, writeback | NOT STARTED | — | — |
-| 5 — Integration | Repair/Protect journey UI, session timeline, invoice compare/close flow | DONE | `03e0977` | lint 0 problems, typecheck OK, unit 70/70, build PASS |
-| 6 — Production readiness | Overview reflects working modules; placeholders removed | DONE (partial: rate limiting + proxy rename open) | `ed4979b` | full gate PASS |
-| 7 — Launch | Docs set: TEST_EVIDENCE, KNOWN_LIMITATIONS, DEPLOYMENT_GUIDE, USER_GUIDE, CHANGELOG, RELEASE_READINESS_REPORT | DONE (docs only) | this commit | — |
+| Foundation | Auth, shell, migration+RLS, shared libs, vehicle smoke path | DONE | `3795a5b` | local (unit + build); live-DB NOT verified |
+| 1 — Garage | Vehicle CRUD UI, odometer + correction flow, service records, maintenance due logic, APIs | DONE | `37439f3` | local (5+7 unit tests + build) |
+| 2 — Verify | Document upload guardrails, manual quote entry, draft→confirm with sen reconciliation, deterministic evidence engine | DONE | `a0a3bd3` | local (14+4 unit tests + build). AI extraction NOT wired (adapter unconfigured by design) |
+| 3 — Repair | State machine, sessions, immutable acceptance snapshots, idempotency | DONE | `08ef0fe` | local (5+9 unit tests + build) |
+| 4 — Protect | Invoice draft/confirm, deterministic reconciliation, reviewed mappings, idempotent close/writeback | DONE | `5a31e6a` | local (10 unit tests + build) |
+| 5 — Integration | Journey UI wiring (Repair timeline, Protect compare/close, overview) | DONE | `03e0977` | local (build + typecheck); journey NOT run on live staging |
+| 6 — Production readiness | Overview reflects working modules; placeholders removed | DONE (partial) | `ed4979b` | rate limiting + CSRF/origin checks missing (step 3 of live plan); proxy rename open |
+| 7 — Launch docs | Doc set incl. release readiness report | DONE (docs only) | `a3270ef` | — |
+| Reconcile baseline | `LIVE_INTEGRATION_PLAN.md`, corrected status/evidence | DONE | this commit | actual check runs recorded |
 
-## External blockers (cannot be executed in this environment)
+**Prior note corrected:** an earlier version of this file listed phases 2–4 as "NOT STARTED" — that was stale text from before those phases were implemented; the phase commits above were inspected and verified against source.
 
-- No Supabase credentials → live migration application, RLS cross-user verification, storage policies, and real auth flows against a DB remain untested. Checklist lives in `docs/TEST_EVIDENCE.md`.
-- No AI provider key → extraction adapter stays `UnconfiguredAiAdapter` until credentials exist; manual entry remains the working path.
+## Corrected unit test breakdown (70 total, from actual Vitest output 2026-12-07)
 
-## Next actionable steps (resume points for any future session)
+| File | Tests |
+|---|---|
+| evidence-engine.test.ts | 14 |
+| validation.test.ts | 10 |
+| reconciliation.test.ts | 10 |
+| accept-quote.test.ts | 9 |
+| maintenance.test.ts | 7 |
+| odometer.test.ts | 5 |
+| state-machine.test.ts | 5 |
+| envelope.test.ts | 4 |
+| quote-totals.test.ts | 4 |
+| ai-adapter.test.ts | 2 |
+| **Total** | **70** |
 
-1. Configure a Supabase project → apply migration → run the `docs/TEST_EVIDENCE.md` live checklist (owner isolation, RLS, storage, immutability triggers).
-2. Choose and wire an AI provider in `src/lib/ai/adapter.ts` (`getAiAdapter()`); record evaluation per `docs/AI_AND_PRICING.md`.
-3. Add durable rate limiting to upload/extract endpoints before any AI route is public.
-4. Import curated `maintenance_rules` / `price_references` for the pilot vehicle(s).
-5. Complete the two-account isolation e2e (`test.fixme` in `tests/e2e/smoke.spec.ts`).
+(The previous evidence doc's per-file list totalled 66 because accept-quote was counted as 5 instead of 9; regenerated from real output.)
+
+## Genuinely missing / not yet verified (release blockers)
+
+1. **Live database:** migration never applied; RLS, storage policies, immutability triggers, idempotency-in-Postgres all unverified. Needs owner-authorised staging project (step 2 of `LIVE_INTEGRATION_PLAN.md`).
+2. **Rate limiting:** absent — durable (cross-instance) enforcement required before public exposure.
+3. **CSRF/trusted-origin checks:** absent on cookie-authenticated mutations.
+4. **AI provider:** none configured; manual path works. Owner decision + credentials required.
+5. **Curated data:** `maintenance_rules` / `price_references` empty; import workflow to be validated (step 5).
+6. **E2E journey:** skipped/fixme (needs staging + test accounts).
+7. **Pilot:** no real-user validation yet.

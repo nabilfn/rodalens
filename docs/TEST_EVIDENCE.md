@@ -12,18 +12,20 @@ Recorded 2026-12-06. Solo development. Commands and outcomes below are actual ru
 | `npm run build` | PASS | Next.js production build, all routes compile |
 | `npm run test:e2e` | 3 SKIPPED | no Supabase credentials in this environment (see below) |
 
-### Unit test breakdown (70)
+### Unit test breakdown (corrected 2026-12-07 from actual Vitest output — was 66, now right: 70)
 
-- `validation.test.ts` (10): vehicle schema strictness incl. unknown-field rejection, upload guardrails (size/MIME), magic-byte sniffing incl. HTML/exe rejection, sen money helpers.
-- `ai-adapter.test.ts` (2): unconfigured adapter throws `AiUnavailableError`; extraction output schema validation (negative money, >50 lines rejected).
-- `envelope.test.ts` (4): documented error codes → statuses; internal error details never leak; Zod issues mapped to fields; `no-store` on responses.
-- `odometer.test.ts` (5): backwards readings rejected unless correction; corrections require note; latest reading is chronological not max; cross-owner → 404.
-- `maintenance.test.ts` (7): due logic — distance/time/both/ok/upcoming/unknown; provenance exposed; latest confirmed reading used.
 - `evidence-engine.test.ts` (14): eligibility thresholds (5 obs / 3 source groups / 180 days), scope/brand/region exclusions, observed min/max/median, quantity normalisation, no fabricated ranges on insufficient evidence.
-- `quote-totals.test.ts` (4): sum(lines)+adjustment=total reconciliation incl. negative adjustments.
-- `state-machine.test.ts` (5): documented transitions; cancellation only pre-work; regressions rejected.
-- `accept-quote.test.ts` (5): immutable snapshot contents, cross-quote line rejection, stale expectedStatus conflict, snapshot-pointer conflict, cross-owner 404.
+- `validation.test.ts` (10): vehicle schema strictness incl. unknown-field rejection, upload guardrails (size/MIME), magic-byte sniffing incl. HTML/exe rejection, sen money helpers.
 - `reconciliation.test.ts` (10): matched/changed/added/removed/ambiguous classification, part-number identity precedence, duplicate-line ambiguity, signed deltas reconcile to net difference, clarification-not-accusation wording.
+- `accept-quote.test.ts` (9): immutable snapshot contents, cross-quote line rejection, stale expectedStatus conflict, snapshot-pointer conflict, cross-owner 404 (5 accept + 4 transition cases).
+- `maintenance.test.ts` (7): due logic — distance/time/both/ok/upcoming/unknown; provenance exposed; latest confirmed reading used.
+- `odometer.test.ts` (5): backwards readings rejected unless correction; corrections require note; latest reading is chronological not max; cross-owner → 404.
+- `state-machine.test.ts` (5): documented transitions; cancellation only pre-work; regressions rejected.
+- `envelope.test.ts` (4): documented error codes → statuses; internal error details never leak; Zod issues mapped to fields; `no-store` on responses.
+- `quote-totals.test.ts` (4): sum(lines)+adjustment=total reconciliation incl. negative adjustments.
+- `ai-adapter.test.ts` (2): unconfigured adapter throws `AiUnavailableError`; extraction output schema validation (negative money, >50 lines rejected).
+
+Correction note (2026-12-07): the earlier version of this file counted `accept-quote.test.ts` as 5 tests, totalling 66. Actual suite output shows 9 in that file → **70 total**, 10 files, all passing. The fixme/skip inventory below is unchanged.
 
 ## Verification checklist blocked on credentials (NOT RUN here)
 
