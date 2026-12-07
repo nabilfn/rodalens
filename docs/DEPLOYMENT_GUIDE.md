@@ -29,11 +29,22 @@
 
 Never commit `.env*` except `.env.example`. Preview deployments must not receive production secrets.
 
-## 3. Deploy
+## 3. Deploy — staging (current state)
 
-1. Push to `develop`; CI (lint/typecheck/unit/build) must pass.
-2. Reviewed `develop` → `main` PR; deploy `main` on Vercel.
-3. Run the Post-deploy checklist below.
+`develop` branch is pushed and ready (`git push origin develop` completed 2026-12-07). The agent environment lacks Vercel credentials, so the owner performs:
+
+1. `npx vercel login` (or provide a Vercel token via `VERCEL_TOKEN` env for CLI automation).
+2. Link the project: `npx vercel link --project rodalens` (repo root).
+3. Add environment variables to the **preview/staging environment** (not production):
+   - `NEXT_PUBLIC_SUPABASE_URL` = staging project URL (same as `.env.local`)
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = staging publishable key
+   - `APP_URL` = the preview deployment URL (set after first deploy; auth redirect depends on it)
+   - `AI_PROVIDER=ilmu`, `AI_API_KEY` (ILMU key, server-only), `AI_MODEL=ilmu-vision-v1.3`
+4. Deploy: `npx vercel deploy` (preview) from `develop`.
+5. In Supabase auth settings add the preview URL as redirect: `<PREVIEW_URL>/auth/callback`.
+6. Run the Post-deploy checklist below against the preview URL.
+
+Production (`main`) deployment and production secrets remain owner-only actions.
 
 ## 4. Post-deploy checklist
 
