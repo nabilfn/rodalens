@@ -7,6 +7,7 @@ import { listServiceRecords } from "@/features/garage/services/service-records";
 import { getMaintenanceReminders } from "@/features/garage/services/maintenance";
 import { ArchiveVehicleButton } from "@/features/garage/components/vehicle-forms";
 import { AddReadingForm } from "@/features/garage/components/reading-form";
+import { OdometerScanCard } from "@/features/garage/components/odometer-scan-card";
 import { AddServiceForm, CategoryLabel } from "@/features/garage/components/service-form";
 import { ErrorState, EmptyState } from "@/components/shared/states";
 import { Money } from "@/components/shared/forms";
@@ -161,8 +162,15 @@ export default async function VehicleDetailPage({
         <p className="mt-1 text-sm text-titanium">
           Odometer readings you record. The latest confirmed value is used for maintenance tracking.
         </p>
-        <div className="mt-3 rounded-card border border-line bg-white p-6">
-          <AddReadingForm vehicleId={vehicle.id} />
+        <div className="mt-3 flex flex-col gap-4 rounded-card border border-line bg-white p-6">
+          <p className="kicker">Scan the dashboard</p>
+          <OdometerScanCard vehicleId={vehicle.id} />
+          <details className="border-t border-line pt-4">
+            <summary className="cursor-pointer text-sm font-medium text-ink">Or enter the reading manually</summary>
+            <div className="mt-4">
+              <AddReadingForm vehicleId={vehicle.id} />
+            </div>
+          </details>
         </div>
         {!readings && <div className="mt-3"><ErrorState message="Could not load odometer history." /></div>}
         {readings && readings.length === 0 && (

@@ -49,7 +49,20 @@ export interface AiAdapter {
   readonly configured: boolean;
   /** Strict, validated extraction; throws AiUnavailableError when unconfigured. */
   extractDocument(request: ExtractionRequest): Promise<ExtractionResult>;
+  /**
+   * F03: extract total odometer from a dashboard photo. Distinguishes ODO
+   * from Trip A/B; returns null when unreadable — never invents a reading.
+   */
+  extractOdometer(request: { content: ArrayBuffer; mimeType: string }): Promise<OdometerScanResult>;
 }
+
+export const odometerScanSchema = z.object({
+  odometerKm: z.number().int().min(0).max(3_000_000).nullable(),
+  unit: z.enum(["km", "miles", "unknown"]),
+  confidence: z.number().min(0).max(1).nullable().optional(),
+  warnings: z.array(z.string().max(200)).max(5),
+});
+export type OdometerScanResult = z.infer<typeof odometerScanSchema>;
 
 export class AiUnavailableError extends Error {
   constructor(reason: string) {
@@ -78,6 +91,10 @@ export class UnconfiguredAiAdapter implements AiAdapter {
     throw new AiUnavailableError(
       "no AI provider is configured. Use manual entry; document analysis is disabled.",
     );
+  }
+
+  async extractOdometer(): Promise<OdometerScanResult> {
+    throw new AiUnavailableError("no AI provider is configured. Enter the odometer manually.");
   }
 }
 
