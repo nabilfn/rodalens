@@ -2,16 +2,16 @@
 
 Recorded 2026-12-06. Solo development. Commands and outcomes below are actual runs on Node v25.7.0 (macOS arm64) unless marked otherwise. No results are claimed that were not executed.
 
-## Automated checks (executed — latest run 2026-12-07)
+## Automated checks (executed — latest run 2026-12-07, live staging configured)
 
 | Command | Last result | Notes |
 |---|---|---|
-| `npm run lint` | PASS — 0 errors, 0 warnings | ESLint (next config) over `src` and `tests` |
-| `npx tsc --noEmit` | PASS | strict TypeScript (after clearing stale `.next` cache once) |
-| `npm test` (Vitest 4) | PASS — 11 files, 77 tests | see breakdown; vitest upgraded to clear audit findings |
-| `npm run build` | PASS | Next.js production build, all routes compile |
-| `npm audit` | PASS — 0 vulnerabilities | vitest@4 fixed tinypool/mocker advisories |
-| `npm run test:e2e` | 3 SKIPPED | no Supabase credentials in this environment (see below) |
+| `npm run lint` | PASS — 0 errors, 0 warnings | ESLint over `src` and `tests` |
+| `npx tsc --noEmit` | PASS | strict TypeScript |
+| `npm test` (Vitest 4) | PASS — 12 files, 83 tests | incl. 6 ILMU adapter tests (mocked fetch) |
+| `npm run build` | PASS | Next.js production build |
+| `npm audit` | PASS — 0 vulnerabilities | vitest@4 upgrade |
+| `npm run test:e2e` (Playwright) | **PASS — 5 passed, 1 skipped** (tracked two-account UI automation) | against live staging via dev server; supabase env + disposable test account |
 
 ### Unit test breakdown (corrected 2026-12-07 from actual Vitest output — was 66, then 70, now 77 after origin tests)
 
@@ -50,3 +50,50 @@ Requires a non-production Supabase project. Execute before any real-user pilot:
 - Service-layer DB interactions are tested against an in-memory query mock (`tests/unit/helpers/supabase-mock.ts`), not live Postgres; RLS itself is only exercised in the checklist above.
 - No e2e run of the full journey with a real database yet (skipped without credentials, marked `test.fixme` for the two-account isolation flow).
 - AI extraction path has interface/schema tests only; no provider is wired (documented limitation, manual entry is the working path).
+
+
+## Live staging verification (2026-12-07, project flhuldoorqvnporzsayh — non-production)
+
+Executed via Supabase CLI (`db push`, `db query`), REST with real JWTs for disposable accounts A and B, and the Storage API. All values below are observed results.
+
+### Environment
+- Node v25.7.0 local (CI pins Node 22 LTS); Supabase CLI 3.5.0; migrations 0001–0004 applied (`db push --remote --yes`).
+
+### Migration application — three real defects found and fixed
+1. `repair_sessions`/`quotes`/`invoices`/`approval_snapshots`/`documents` lacked `unique (id, owner_id)` — composite FKs failed (SQLSTATE 42830). Fixed in 0001.
+2. Standard grants missing — `42501 permission denied` for authenticated role despite correct RLS policies. Fixed in migration `0004_standard_grants.sql`.
+3. `documents` storage bucket row not created by 0001 (storage schema timing). Fixed idempotently in `0003_documents_bucket.sql`.
+
+### Live checklist results (all PASS unless noted)
+
+| # | Check | Method | Result |
+|---|---|---|---|
+| 1 | Migration applies cleanly | CLI db push | PASS (after fixes above) |
+| 2 | 17 public tables exist | schema dump + REST probe | PASS |
+| 3 | Auth: signup, email-confirmation, login, session | REST auth API (disposable accounts) | PASS |
+| 4 | A creates vehicle via REST as session user | REST + JWT | PASS (201) |
+| 5 | B cannot read A's vehicle | REST with B JWT → 0 rows | PASS |
+| 6 | B cannot modify/delete A's vehicle | PATCH/DELETE with B JWT → 204 no-op, data unchanged | PASS |
+| 7 | B cannot spoof A's owner_id | insert with A's owner_id → 403 RLS | PASS |
+| 8 | Unauthenticated reads blocked | REST without JWT → 401/42501 | PASS |
+| 9 | Immutable confirmed quote: UPDATE/DELETE | REST as owner → P0001 trigger rejection | PASS |
+| 10 | Snapshot immutable | PATCH → P0001 | PASS |
+| 11 | Accept idempotency: duplicate `operation_requests` key | second insert → 23505 unique violation | PASS |
+| 12 | Close writeback duplicate protection | second `service_records` insert with same `source_invoice_line_id` → 23505; count stays 1 | PASS |
+| 13 | Reference tables: client writes blocked | INSERT as authenticated → 403 | PASS |
+| 14 | DB constraint: negative km rejected | check constraint 23514 | PASS |
+| 15 | Composite same-owner FK: B session on A's vehicle | insert → 23503 | PASS |
+| 16 | Session pointer integrity: active_quote_id must be confirmed same-session quote | PATCH → P0001 | PASS |
+| 17 | Storage: private bucket owner-scoped | A upload OK; B read → 404; B upload into A folder → 403 AccessDenied; signed URL fetch 200 | PASS |
+| 18 | Rate limiter live | RPC `check_rate_limit` ×3 → allowed/allowed/blocked with retry_after 160s | PASS |
+
+### E2E (Playwright, live staging)
+- 5 passed: landing, unauthenticated redirect, health, unauthenticated API 401 envelope, authenticated vehicle create/read + cookie-less context isolation (401).
+- 1 skipped (tracked): full two-account UI automation — cross-owner behaviour itself is proven by live checks 5–7, 15.
+- Two genuine defects fixed during e2e: middleware redirected API calls to `/login` (now typed 401 envelope) and dynamic route slug conflict (`[vehicleId]` vs `[id]`) broke the dev server.
+
+### ILMU AI extraction — live evaluation (synthetic, labelled)
+- Provider: ILMU (api.ilmu.ai, vision model `ilmu-vision-v1.3`), OpenAI-compatible chat completions, structured JSON mode. Connectivity verified with real requests (200).
+- Sample: 1 synthetic quotation image (clearly labelled fixture; ground truth: 3 line items, SST adjustment, known total). Results: documentKind correct; 3/3 labels, quantities, unit and line totals exact; totalSen exact (21942); adjustment initially null → prompt fix (taxes/discounts never line items) → adjustment 1242 exact and `sum(lines)+adjustment == total` reconciles.
+- Recorded limitations: n=1 synthetic sample; NOT an accuracy claim. Real consented samples required per docs/AI_AND_PRICING.md before any accuracy statement.
+- Adapter behaviour tested with mocked fetch: compliant request construction (model, json_object, image part, untrusted-data instruction), malformed JSON → reviewable error, total mismatch → warning (never silently corrected), 401 → no retry, 503 → one bounded retry, unconfigured → honest failure.

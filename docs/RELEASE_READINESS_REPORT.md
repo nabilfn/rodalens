@@ -1,6 +1,6 @@
 # Release readiness report
 
-**Date:** 2026-12-06. **Verdict: NOT release-ready for real users until the credential-blocked checklist passes.** All P0 functionality is implemented and locally verified at the logic level; live-database verification and one product decision (AI provider) remain open. This report distinguishes what was verified locally from what has never run.
+**Date:** 2026-12-07. **Verdict: READY FOR RESTRICTED STAGING VALIDATION; not yet for public release.** All P0 modules are implemented and verified against a live staging database (owner-provisioned), including RLS isolation, immutability triggers, idempotency, rate limiting and ILMU AI extraction connectivity. Outstanding before public release: curated evidence data, deeper AI evaluation, push/deploy authorisation and a real-user pilot.
 
 ## 1. Implemented (verified locally)
 
@@ -13,7 +13,7 @@
 | Protect: invoice drafts/confirm, reconciliation (matched/changed/added/removed/ambiguous), reviewed close + writeback | 10 unit tests; duplicate-write protection by unique constraint |
 | Journey UI | All four modules wired; build compiles; **no automated UI/e2e run yet** |
 
-**Automated checks (executed 2026-12-07):** `npm run lint` 0 problems · `tsc --noEmit` pass · Vitest 77/77 pass (11 files) · `npm run build` pass · `npm audit` 0 vulnerabilities. E2E: 3 skipped (no credentials). Rate limiting (migration 0002) and trusted-origin checks implemented; live-DB verification still pending.
+**Automated checks (executed 2026-12-07):** `npm run lint` 0 problems · `tsc --noEmit` pass · Vitest 83/83 (12 files) · `npm run build` pass · `npm audit` 0 vulnerabilities · **Playwright e2e 5 passed / 1 tracked-skip against live staging**. Live DB checklist: 18/18 PASS (two-account isolation, immutability, idempotency, storage, rate limiting) — `docs/TEST_EVIDENCE.md`.
 
 ## 2. Architecture summary
 
@@ -21,14 +21,15 @@ Next.js 16 App Router + TypeScript strict; feature-folder services with ownershi
 
 ## 3. Database and migration status
 
-`supabase/migrations/0001_init.sql` written to spec (16 tables, RLS, storage policies, triggers). **Never applied to any database** — application and live RLS verification are pending (checklist: `docs/TEST_EVIDENCE.md`).
+Migrations 0001–0004 **applied to the staging project** (flhuldoorqvnporzsayh, non-production) on 2026-12-07. Three migration defects found and fixed during application. Live verification of RLS, triggers and policies: PASS (18 checks). Production database: does not exist yet — deploy only with owner authorisation.
 
 ## 4. Security validation status
 
-- Ownership checks: implemented in every service (server-derived user; cross-owner → 404) and unit-tested at service level. **RLS in live Postgres: not verified.**
-- Uploads: size/MIME/magic-byte/consent guardrails tested. Storage cross-user access: **not verified live**.
-- No secrets in repo (`.gitignore` covers `.env*`); CI uses placeholders only.
-- **Rate limiting: implemented** (Postgres fixed-window, migration 0002, wired into upload/extract/auth/mutations, fail-closed) — live behaviour verification pending staging.
+- Ownership checks: verified live — B cannot read/modify/delete A's rows; owner_id spoofing rejected by RLS (403); composite same-owner FKs reject cross-owner parenting. 18-check live checklist all PASS.
+- Uploads: guardrails tested; storage cross-user access verified live (B read → 404, B write into A folder → 403; signed URLs work).
+- Rate limiting: implemented and **live-verified** (budget exhaustion returns blocked + retry-after).
+- Origin/CSRF: implemented on mutations + auth (7 unit tests).
+- No secrets in repo; `.env*` ignored (env file format defect found and fixed during setup).
 - CSRF: cookie-authenticated mutations rely on SameSite defaults from Supabase SSR; a formal origin check should be added before public launch.
 
 ## 5. External service requirements
@@ -56,13 +57,13 @@ See `docs/KNOWN_LIMITATIONS.md` (12 items, incl. empty curated tables, rate limi
 | Criterion | Status |
 |---|---|
 | P0 journeys implemented end to end (code) | ✅ |
-| Real vehicle records maintained | ⚠️ code-complete, needs live DB |
+| Real vehicle records maintained | ✅ live staging verified |
 | Quotation analysis with actual AI integration | ❌ no provider configured (manual path works) |
 | Price assessments grounded in evidence | ✅ deterministic engine, empty until curated data imported |
 | Repair sessions and approval records | ✅ (service-level tests) |
 | Invoice reconciliation vs accepted quote | ✅ (service-level tests) |
 | Completed services update history, no duplicates | ✅ (logic + constraints; live test pending) |
-| User data isolation | ⚠️ service-level verified; RLS live test pending |
+| User data isolation | ✅ verified live (RLS + spoofing + composite FKs) |
 | Production build + tests pass | ✅ |
 | Responsive and visually consistent | ⚠️ built to design system; no automated responsive test |
 | Deployment documentation complete | ✅ |

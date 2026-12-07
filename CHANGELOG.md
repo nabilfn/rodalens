@@ -2,6 +2,25 @@
 
 All notable changes. Dates are implementation dates; nothing here claims deployment or user adoption.
 
+## [0.7.0] — 2026-12-07 (live integration & release execution)
+
+### Added
+- Staging Supabase integration: migrations 0001–0004 applied live; RLS, immutability triggers, composite same-owner FKs, storage policies and rate limiter all verified against real Postgres with two disposable accounts (18-check live checklist in `docs/TEST_EVIDENCE.md`).
+- ILMU AI adapter (`src/lib/ai/providers/ilmu.ts`): vision-model document extraction via OpenAI-compatible API, structured JSON mode, timeouts + one bounded retry, strict Zod validation, untrusted-document instructions ignored, unconfigured mode still honest. Owner-selected provider.
+- Verify UI: document upload + consent gate + extraction review/correction flow before saving a draft; manual entry remains the fallback at every step.
+- Playwright e2e now runs against live staging (5 passed): landing, auth redirect, health, unauthenticated 401 envelope, authenticated vehicle create/read + cookie-less isolation.
+- Generated DB types from the live database (`src/types/database.generated.ts`).
+
+### Fixed (defects found during live verification)
+- Migration 0001: missing `unique (id, owner_id)` on five tables broke composite FKs; missing standard grants caused 42501 for authenticated role; documents bucket not created (idempotent fix in 0003).
+- Middleware redirected API requests to `/login` instead of returning the typed 401 envelope; `/api/v1/health` now public.
+- Dynamic route slug conflict (`[vehicleId]` vs `[id]`) crashed the dev server.
+- Reconcile endpoint did not return the reconciliation id; acceptance idempotency keys were timestamp-based (retries would not dedupe).
+
+### Security
+- Vitest upgraded to 4 (clears tinypool RCE advisory); `npm audit` clean.
+- Durable Postgres rate limiting live-verified (budget enforcement + retry-after).
+
 ## [0.6.0] — 2026-12-06 (solo development phases 5–6)
 
 ### Added

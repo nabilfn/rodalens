@@ -2,20 +2,21 @@
 
 2026-12-06. Honest disclosure of what does not work or is not yet verified.
 
-## Blocked on external credentials
+## Resolved 2026-12-07 (staging live)
 
-1. **No Supabase project configured in this environment.** The migration, RLS policies and storage rules are written and unit-tested at the logic level but have never been applied to a live database. Owner isolation against a real Postgres instance is NOT verified — see `docs/TEST_EVIDENCE.md` checklist.
-2. **No AI provider key.** Document analysis (photo/PDF extraction) is disabled and reported honestly as unconfigured. The manual entry path covers the full workflow. When a provider is chosen, wire it in `src/lib/ai/adapter.ts` and record the evaluation sample per `docs/AI_AND_PRICING.md`.
-3. **E2E suite skipped** (needs credentials + test accounts).
+- Staging Supabase project provisioned by owner; migrations applied; RLS/isolation/immutability/idempotency/rate-limit verified live (see `docs/TEST_EVIDENCE.md`).
+- ILMU AI provider wired (`src/lib/ai/providers/ilmu.ts`) with consent-gated extraction, timeouts, bounded retry, strict validation; live connectivity confirmed; one synthetic sample evaluated.
+- E2E suite runs against live staging: 5 passed.
+
+## Remaining limitations (current)
 
 ## Implemented but limited
 
-4. **Rate limiting implemented but not verified live.** Migration `0002_rate_limits.sql` adds atomic Postgres fixed-window counters (`check_rate_limit` function) wired into upload/extract/auth/mutation routes with 429 handling and fail-closed enforcement. Behaviour against real Postgres (concurrency, expiry) must be confirmed on staging before public launch.
-5. **Maintenance rules are empty by default.** Due tracking works only for models with curated, verified rows in `maintenance_rules` (lead-managed import; no self-serve rule creation). Vehicles without rules show honest "unknown" states.
-6. **Price evidence is empty by default.** `price_references` must be populated via the authorised import path (consented/anonymised sources, ≥5 observations / ≥3 groups / 180 days policy v1). With an empty table every assessment correctly reports insufficient_evidence.
+4. **AI extraction evaluation depth.** ILMU extraction works live and validated 100% on one clearly-labelled synthetic sample — that is NOT an accuracy claim. Real consented/anonymised evaluation per `docs/AI_AND_PRICING.md` (Malay/English, photos, PDFs, poor quality) remains outstanding. PDF path uses the same adapter (file content part) and needs a real sample test.
+5. **Curated data still empty.** `maintenance_rules` and `price_references` have no rows; due tracking shows honest "unknown" and pricing shows "insufficient evidence" until the permissioned import (`docs/templates/CURATED_DATA_IMPORT.md`) is executed with real sources.
 7. **Invoice flow is manual-entry first.** The session UI guides manual entry and reconciliation; ambiguous reconciliation items require the explicit review step (no single-click close while ambiguity exists).
 8. **Document upload exists at API level with guardrails** (size, MIME, magic bytes, consent) but the session UI prioritises manual entry; the upload UI is not surfaced prominently until AI is configured.
-9. **`middleware.ts` is deprecated in Next 16** in favour of `proxy.ts` (warning only). Rename during a quiet maintenance window.
+9. **`middleware.ts` deprecated in Next 16** in favour of `proxy.ts` (works, warning only). Rename during a quiet maintenance window; do not break session handling just to remove it.
 10. **Hand-written DB types** (`src/types/database.ts`) mirror the migration manually; regenerate with Supabase CLI when a project is linked.
 
 ## Out of scope (P1/P2, per master prompt)

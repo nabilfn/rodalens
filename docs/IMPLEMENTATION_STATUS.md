@@ -42,12 +42,23 @@ Updated: 2026-12-07 (live-integration baseline reconciliation). Evidence correct
 
 (The previous evidence doc's per-file list totalled 66 because accept-quote was counted as 5 instead of 9; regenerated from real output.)
 
-## Genuinely missing / not yet verified (release blockers)
+## Live integration status (2026-12-07 — staging configured and verified)
 
-1. **Live database:** migration never applied; RLS, storage policies, immutability triggers, idempotency-in-Postgres all unverified. Needs owner-authorised staging project (step 2 of `LIVE_INTEGRATION_PLAN.md`).
-2. **Rate limiting:** absent — durable (cross-instance) enforcement required before public exposure.
-3. **CSRF/trusted-origin checks:** absent on cookie-authenticated mutations.
-4. **AI provider:** none configured; manual path works. Owner decision + credentials required.
-5. **Curated data:** `maintenance_rules` / `price_references` empty; import workflow to be validated (step 5).
-6. **E2E journey:** skipped/fixme (needs staging + test accounts).
-7. **Pilot:** no real-user validation yet.
+Owner provisioned the staging Supabase project and selected ILMU as the AI provider. Executed same-day:
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Staging migration | **PASS** | `db push` applied 0001–0004; 3 real migration defects found and fixed (composite unique constraints, standard grants, storage bucket) |
+| RLS owner isolation | **PASS** | 15+ live checks with two disposable accounts incl. spoofing, cross-owner FK, storage paths |
+| Immutability triggers | **PASS** | quotes, snapshots reject UPDATE/DELETE on live Postgres |
+| Idempotency + duplicate writeback | **PASS** | unique violations on retry; service record count stable |
+| Rate limiter (Postgres RPC) | **PASS** | live budget enforcement with retry-after |
+| ILMU AI extraction | **PASS (implemented + live connectivity + 1 synthetic sample)** | adapter wired behind consent; n=1 sample 100% field accuracy — no accuracy claim beyond that |
+| E2E suite | **PASS — 5 passed / 1 tracked-skip** | Playwright against live staging via dev server |
+| Unit tests | **PASS — 83/83** | 12 files |
+| Build/lint/typecheck | **PASS** | — |
+| Curated reference data | **NOT RUN** | templates + admin workflow in `docs/templates/CURATED_DATA_IMPORT.md`; needs permissioned real evidence |
+| Deployment (Vercel staging) | **NOT RUN** | needs owner push/deploy authorisation |
+| Real-user pilot | **NOT RUN** | after deployment |
+
+Remaining blockers (owner): push to GitHub, staging deployment, curated evidence collection, pilot recruitment.
