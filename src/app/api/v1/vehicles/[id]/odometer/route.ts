@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { assertTrustedOrigin } from "@/lib/api/origin";
 import { apiSuccess, withApiErrors } from "@/lib/api/envelope";
 import { createOdometerSchema } from "@/lib/validation/schemas";
 import { addOdometerReading, listOdometer } from "@/features/garage/services/odometer";

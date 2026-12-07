@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { assertTrustedOrigin } from "@/lib/api/origin";
 import { apiSuccess, withApiErrors } from "@/lib/api/envelope";
 import { transitionSchema, transitionSession } from "@/features/repair/services/sessions";
 
