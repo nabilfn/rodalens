@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, withApiErrors } from "@/lib/api/envelope";
 import { extractQuoteFromDocument } from "@/features/verify/services/quotes";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { assertTrustedOrigin } from "@/lib/api/origin";
+import { requireAuthenticatedUser } from "@/lib/supabase/server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -11,6 +14,9 @@ type Params = { params: Promise<{ id: string }> };
  */
 export const POST = withApiErrors(async (_request: NextRequest, { params }: Params) => {
   const { id } = await params;
+  assertTrustedOrigin(_request);
+  const user = await requireAuthenticatedUser();
+  await enforceRateLimit("extract", user.id);
   const url = new URL(_request.url);
   const vehicleId = url.searchParams.get("vehicleId") ?? "";
   return apiSuccess(await extractQuoteFromDocument(vehicleId, id));

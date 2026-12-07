@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, withApiErrors, ApiError } from "@/lib/api/envelope";
 import { uploadDocument } from "@/features/verify/services/quotes";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { assertTrustedOrigin } from "@/lib/api/origin";
+import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import type { DocumentKind } from "@/lib/ai/adapter";
 
 type Params = { params: Promise<{ vehicleId: string }> };
@@ -14,6 +17,9 @@ const ALLOWED_KINDS: DocumentKind[] = ["quote", "invoice", "service_receipt"];
  */
 export const POST = withApiErrors(async (request: NextRequest, { params }: Params) => {
   const { vehicleId } = await params;
+  assertTrustedOrigin(request);
+  const user = await requireAuthenticatedUser();
+  await enforceRateLimit("upload", user.id);
   const form = await request.formData();
   const file = form.get("file");
   const kind = String(form.get("kind") ?? "");

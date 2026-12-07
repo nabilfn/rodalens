@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { apiFailure, apiSuccess, ApiError } from "@/lib/api/envelope";
 import { withApiErrors } from "@/lib/api/envelope";
 import { z } from "zod";
+import { assertTrustedOrigin } from "@/lib/api/origin";
 
 const credentialsSchema = z.object({
   email: z.string().email(),
@@ -12,6 +13,7 @@ const credentialsSchema = z.object({
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 export const POST = withApiErrors(async (request: NextRequest) => {
+  assertTrustedOrigin(request);
   const input = credentialsSchema.parse(await request.json());
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signUp({
