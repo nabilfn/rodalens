@@ -28,6 +28,24 @@ describe("F08 passport PDF", () => {
     expect(doc.getPageCount()).toBeGreaterThanOrEqual(1);
   });
 
+  it("paginates long histories into multiple pages", async () => {
+    const events = Array.from({ length: 60 }, (_, i) => ({
+      date: `2026-${String((i % 12) + 1).padStart(2, "0")}-01`,
+      type: "service" as const,
+      title: `Service event ${i + 1} — synthetic`,
+      mileageKm: 1000 + i * 500,
+      costSen: 10000 + i * 100,
+      provenance: i % 2 === 0 ? "document_supported" : "self_reported",
+      ref: `SVC-${String(i).padStart(4, "0")}`,
+    }));
+    const bytes = await renderPassportPdf(
+      { vehicle: { make: "Honda", model: "City", variant: null, year: 2024 }, events, latestKm: 30500, recordedSpendSen: 600000, coverage: { from: "2026-01-01", to: "2026-12-01" } },
+      new Date(),
+    );
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
+  });
+
   it("handles empty history", async () => {
     const bytes = await renderPassportPdf(
       {
