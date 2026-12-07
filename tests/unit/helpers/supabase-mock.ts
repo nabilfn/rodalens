@@ -21,6 +21,7 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
     return filters.every(([op, col, val]) => {
       if (op === "eq") return row[col] === val;
       if (op === "is") return val === null ? row[col] === null || row[col] === undefined : row[col] === val;
+      if (op === "in") return Array.isArray(val) && (val as unknown[]).includes(row[col]);
       return true;
     });
   }
@@ -109,6 +110,11 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
         filters.push(["is", col, val]);
         return chain;
       },
+      in: (col: string, values: unknown[]) => {
+        // Support IN filtering by expanding into a membership predicate.
+        filters.push(["in", col, values]);
+        return chain;
+      },
       order: (col?: string, opts?: { ascending?: boolean }) => {
         if (col) orders.push({ col, asc: opts?.ascending !== false });
         return chain;
@@ -125,6 +131,7 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
   }
 
   return {
+    __odometer: [] as Row[],
     __setTables: (t: Record<string, Row[]>) => {
       for (const k of Object.keys(tables)) delete tables[k];
       for (const [k, v] of Object.entries(t)) tables[k] = v;

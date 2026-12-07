@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import { listSessions } from "@/features/repair/services/sessions";
-import { EmptyState, ErrorState } from "@/components/shared/states";
+import { EmptyState, ErrorState, PageHeader, Card } from "@/components/shared/ui";
 
 export default async function ProtectPage() {
   await requireAuthenticatedUser();
-
   let sessions: Awaited<ReturnType<typeof listSessions>> = [];
   let loadError: string | null = null;
   try {
@@ -13,32 +12,29 @@ export default async function ProtectPage() {
   } catch {
     loadError = "Could not load your repair sessions.";
   }
+  const comparable = sessions.filter((s) => ["in_progress", "work_completed", "reconciled", "closed"].includes(s.status));
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-xl font-semibold text-ink">Protect</h1>
-        <p className="mt-1 text-sm text-titanium">
-          Final invoice comparison and repair completion, per session.
-        </p>
-      </header>
-
+      <PageHeader
+        kicker="Vehicle care · invoice step"
+        title="Protect"
+        subtitle="Compare final invoices against what you accepted. Differences are flagged for your review — never treated as proof of wrongdoing."
+      />
       {loadError && <ErrorState message={loadError} />}
-      {!loadError && sessions.length === 0 && (
-        <EmptyState message="No repair sessions yet. Start one in Repair, accept quotation items, then compare the final invoice here." />
+      {!loadError && comparable.length === 0 && (
+        <EmptyState
+          title="Nothing to compare yet"
+          message="Accept quotation items in a repair session first. Once work starts, the final invoice comparison appears here and inside the session."
+        />
       )}
-
       <ul className="flex flex-col gap-2">
-        {sessions.map((s) => (
-          <li key={s.id} className="rounded-card border border-line bg-white p-4">
-            <div className="flex items-center justify-between gap-3">
-              <Link href={`/app/protect/${s.id}`} className="text-sm font-medium text-ink hover:underline">
-                {s.title}
-              </Link>
-              <span className="rounded-control bg-offwhite px-2 py-0.5 text-xs font-medium text-ink ring-1 ring-line">
-                {s.status}
-              </span>
-            </div>
+        {comparable.map((s) => (
+          <li key={s.id}>
+            <Link href={`/app/protect/${s.id}`} className="flex min-h-12 items-center justify-between rounded-card border border-line bg-white px-4 py-3 text-sm hover:border-obsidian">
+              <span className="font-medium text-ink">{s.title}</span>
+              <span className="rounded-chip bg-canvas px-2 py-0.5 text-xs text-ink-soft ring-1 ring-line">{s.status}</span>
+            </Link>
           </li>
         ))}
       </ul>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/api/envelope";
 import { getSession, getLatestSnapshot } from "@/features/repair/services/sessions";
-import { EmptyState } from "@/components/shared/states";
+import { EmptyState } from "@/components/shared/ui";
 import { InvoiceForm } from "@/features/protect/components/invoice-flow";
 
 export default async function ProtectSessionPage({

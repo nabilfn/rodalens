@@ -106,6 +106,48 @@ export type Database = {
         }
         Relationships: []
       }
+      comparisons: {
+        Row: {
+          created_at: string
+          id: string
+          input_hash: string
+          owner_id: string
+          purpose: string
+          quote_ids: NonNullable<Json>
+          result_json: NonNullable<Json>
+          vehicle_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          input_hash: string
+          owner_id: string
+          purpose: string
+          quote_ids: NonNullable<Json>
+          result_json: NonNullable<Json>
+          vehicle_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          input_hash?: string
+          owner_id?: string
+          purpose?: string
+          quote_ids?: NonNullable<Json>
+          result_json?: NonNullable<Json>
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comparisons_vehicle_id_owner_id_fkey"
+            columns: ["vehicle_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           byte_size: number

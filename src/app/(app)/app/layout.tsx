@@ -1,50 +1,58 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 import { Wordmark } from "@/components/shared/wordmark";
-import { AppNav } from "@/components/layout/app-nav";
+import { AppSidebar, MobileNav, type NavVehicle } from "@/components/layout/app-nav";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-// Auth-dependent shell: cookies() in the layout blocks prerendering.
+// Auth-dependent shell.
 export const instant = false;
 
 export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const user = await getAuthenticatedUser();
-  const email = user?.email ?? "account";
+  const supabase = await createSupabaseServerClient();
+  const { data: vehicles } = await supabase
+    .from("vehicles")
+    .select("id, make, model, year, variant, archived_at")
+    .is("archived_at", null)
+    .order("created_at", { ascending: true });
+  const navVehicles = (vehicles ?? []) as Array<NavVehicle & { archived_at: string | null }>;
+
+  // Active vehicle persisted per user via cookie; validated server-side on
+  // every data request (services always re-check ownership).
+  const cookieStore = await cookies();
+  const requested = cookieStore.get("rl_vehicle")?.value ?? null;
+  const activeVehicleId =
+    navVehicles.find((v) => v.id === requested)?.id ?? navVehicles[0]?.id ?? null;
 
   return (
     <div className="min-h-screen">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-white px-4 py-6 md:flex">
-        <Link href="/app" className="px-2 text-lg">
-          <Wordmark />
-        </Link>
-        <AppNav orientation="sidebar" className="mt-8" />
-        <div className="mt-auto">
-          <SignOutButton />
-        </div>
-      </aside>
+      <AppSidebar vehicles={navVehicles} activeVehicleId={activeVehicleId} />
 
-      <div className="md:pl-56">
-        {/* Mobile header */}
-        <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3 md:hidden">
-          <Wordmark />
+      <div className="md:pl-60">
+        {/* Mobile top bar */}
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+          <Link href="/app" className="text-base">
+            <Wordmark />
+          </Link>
           <SignOutButton compact />
         </header>
 
-        <main className="mx-auto max-w-3xl px-4 py-6 pb-24 md:pb-10" data-user-email={email}>
+        {/* Desktop top bar: user + sign out */}
+        <header className="hidden items-center justify-end gap-3 border-b border-line bg-white px-8 py-3 md:flex">
+          <span className="text-xs text-ink-soft">{user?.email}</span>
+          <SignOutButton compact />
+        </header>
+
+        <main className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:px-8 md:pb-12">
           {children}
         </main>
       </div>
 
-      {/* Mobile bottom nav: Garage / Verify / Repair / account */}
-      <nav
-        aria-label="Main navigation"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white md:hidden"
-      >
-        <AppNav orientation="bottom" />
-      </nav>
+      <MobileNav />
     </div>
   );
 }
