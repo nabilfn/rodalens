@@ -2,17 +2,18 @@
 
 Recorded 2026-12-06. Solo development. Commands and outcomes below are actual runs on Node v25.7.0 (macOS arm64) unless marked otherwise. No results are claimed that were not executed.
 
-## Automated checks (executed)
+## Automated checks (executed — latest run 2026-12-07)
 
 | Command | Last result | Notes |
 |---|---|---|
 | `npm run lint` | PASS — 0 errors, 0 warnings | ESLint (next config) over `src` and `tests` |
-| `npx tsc --noEmit` | PASS | strict TypeScript |
-| `npm test` (Vitest) | PASS — 10 files, 70 tests | see breakdown |
+| `npx tsc --noEmit` | PASS | strict TypeScript (after clearing stale `.next` cache once) |
+| `npm test` (Vitest 4) | PASS — 11 files, 77 tests | see breakdown; vitest upgraded to clear audit findings |
 | `npm run build` | PASS | Next.js production build, all routes compile |
+| `npm audit` | PASS — 0 vulnerabilities | vitest@4 fixed tinypool/mocker advisories |
 | `npm run test:e2e` | 3 SKIPPED | no Supabase credentials in this environment (see below) |
 
-### Unit test breakdown (corrected 2026-12-07 from actual Vitest output — was 66, now right: 70)
+### Unit test breakdown (corrected 2026-12-07 from actual Vitest output — was 66, then 70, now 77 after origin tests)
 
 - `evidence-engine.test.ts` (14): eligibility thresholds (5 obs / 3 source groups / 180 days), scope/brand/region exclusions, observed min/max/median, quantity normalisation, no fabricated ranges on insufficient evidence.
 - `validation.test.ts` (10): vehicle schema strictness incl. unknown-field rejection, upload guardrails (size/MIME), magic-byte sniffing incl. HTML/exe rejection, sen money helpers.
@@ -24,6 +25,7 @@ Recorded 2026-12-06. Solo development. Commands and outcomes below are actual ru
 - `envelope.test.ts` (4): documented error codes → statuses; internal error details never leak; Zod issues mapped to fields; `no-store` on responses.
 - `quote-totals.test.ts` (4): sum(lines)+adjustment=total reconciliation incl. negative adjustments.
 - `ai-adapter.test.ts` (2): unconfigured adapter throws `AiUnavailableError`; extraction output schema validation (negative money, >50 lines rejected).
+- `origin.test.ts` (7): same-origin allowed; non-browser allowed; cross-site rejected; unrecognised origin rejected; APP_URL host allowed; request-host match allowed; lookalike origin rejected.
 
 Correction note (2026-12-07): the earlier version of this file counted `accept-quote.test.ts` as 5 tests, totalling 66. Actual suite output shows 9 in that file → **70 total**, 10 files, all passing. The fixme/skip inventory below is unchanged.
 

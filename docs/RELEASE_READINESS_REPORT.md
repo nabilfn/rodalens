@@ -13,7 +13,7 @@
 | Protect: invoice drafts/confirm, reconciliation (matched/changed/added/removed/ambiguous), reviewed close + writeback | 10 unit tests; duplicate-write protection by unique constraint |
 | Journey UI | All four modules wired; build compiles; **no automated UI/e2e run yet** |
 
-**Automated checks (executed 2026-12-06):** `npm run lint` 0 problems · `tsc --noEmit` pass · Vitest 70/70 pass · `npm run build` pass. E2E: 3 skipped (no credentials), documented in `docs/TEST_EVIDENCE.md`.
+**Automated checks (executed 2026-12-07):** `npm run lint` 0 problems · `tsc --noEmit` pass · Vitest 77/77 pass (11 files) · `npm run build` pass · `npm audit` 0 vulnerabilities. E2E: 3 skipped (no credentials). Rate limiting (migration 0002) and trusted-origin checks implemented; live-DB verification still pending.
 
 ## 2. Architecture summary
 
@@ -28,7 +28,7 @@ Next.js 16 App Router + TypeScript strict; feature-folder services with ownershi
 - Ownership checks: implemented in every service (server-derived user; cross-owner → 404) and unit-tested at service level. **RLS in live Postgres: not verified.**
 - Uploads: size/MIME/magic-byte/consent guardrails tested. Storage cross-user access: **not verified live**.
 - No secrets in repo (`.gitignore` covers `.env*`); CI uses placeholders only.
-- **Rate limiting: not implemented** — required before public launch (KNOWN_LIMITATIONS #4).
+- **Rate limiting: implemented** (Postgres fixed-window, migration 0002, wired into upload/extract/auth/mutations, fail-closed) — live behaviour verification pending staging.
 - CSRF: cookie-authenticated mutations rely on SameSite defaults from Supabase SSR; a formal origin check should be added before public launch.
 
 ## 5. External service requirements

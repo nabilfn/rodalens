@@ -10,7 +10,7 @@
 
 ## Implemented but limited
 
-4. **No rate limiting yet.** Expensive endpoints (upload, extraction) have size/type guardrails but no durable per-user/global limits. Required before public launch per SECURITY_PRIVACY — must land before any AI-backed route goes live.
+4. **Rate limiting implemented but not verified live.** Migration `0002_rate_limits.sql` adds atomic Postgres fixed-window counters (`check_rate_limit` function) wired into upload/extract/auth/mutation routes with 429 handling and fail-closed enforcement. Behaviour against real Postgres (concurrency, expiry) must be confirmed on staging before public launch.
 5. **Maintenance rules are empty by default.** Due tracking works only for models with curated, verified rows in `maintenance_rules` (lead-managed import; no self-serve rule creation). Vehicles without rules show honest "unknown" states.
 6. **Price evidence is empty by default.** `price_references` must be populated via the authorised import path (consented/anonymised sources, ≥5 observations / ≥3 groups / 180 days policy v1). With an empty table every assessment correctly reports insufficient_evidence.
 7. **Invoice flow is manual-entry first.** The session UI guides manual entry and reconciliation; ambiguous reconciliation items require the explicit review step (no single-click close while ambiguity exists).
@@ -21,6 +21,12 @@
 ## Out of scope (P1/P2, per master prompt)
 
 AI odometer scanning, cost forecasting, Family Shield, RepairProof, PartLife, workshop SaaS, community pricing, marketplace.
+
+## Added 2026-12-07 (live-integration pass)
+
+- Baseline reconciled: phase statuses corrected (2–4 were implemented), test evidence corrected 66→70, remote repo state documented (phase history unpushed).
+- Rate limiting + origin checks implemented (above); vitest upgraded to 4 clearing 3 audit vulnerabilities (0 remaining).
+- Fixed genuine journey defects: reconcile endpoint did not return the reconciliation id (confirm/close would have failed); acceptance idempotency keys were timestamp-based (retry would not dedupe).
 
 ## Not claimable
 
