@@ -68,3 +68,4 @@ verification checklist is in `docs/TEST_EVIDENCE.md`. Read
 Never commit `.env*` (except `.env.example`), credentials, uploads or real
 documents. Uploaded documents and AI output are untrusted data. No fabricated
 prices, usage or test results. Do not push to `main`/`develop` directly.
+# rodalens
