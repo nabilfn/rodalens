@@ -65,7 +65,7 @@ export async function enforceRateLimit(bucket: RateBucket, userId: string): Prom
   const verdicts: RateVerdict[] = [];
   try {
     verdicts.push(await checkBucket(bucket, `user:${userHash(userId)}`, BUDGETS[bucket].userLimit));
-  } catch (error) {
+  } catch {
     throw new ApiError(
       "SERVICE_UNAVAILABLE",
       "This action is temporarily unavailable (rate-limit enforcement offline). Please try again shortly.",
