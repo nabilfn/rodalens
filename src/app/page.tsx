@@ -66,8 +66,8 @@ export default function LandingPage() {
           <div className="mt-10 grid gap-10 md:grid-cols-3">
             {STEPS.map((s) => (
               <div key={s.n}>
-                <p className="tabular text-3xl font-semibold text-volt" style={{ WebkitTextStroke: "0px" }}>
-                  <span className="inline-block rounded-chip bg-obsidian px-3 py-1 text-white">{s.n}</span>
+                <p className="tabular text-3xl font-semibold">
+                  <span className="inline-block rounded-chip bg-obsidian px-3 py-1 text-volt">{s.n}</span>
                 </p>
                 <h3 className="mt-4 text-base font-semibold text-ink">{s.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">{s.body}</p>

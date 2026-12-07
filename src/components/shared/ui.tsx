@@ -121,13 +121,13 @@ export function EmptyState({
   message,
   action,
 }: {
-  title: string;
+  title?: string;
   message: string;
   action?: React.ReactNode;
 }) {
   return (
     <div className="rounded-card border border-dashed border-line bg-white p-8 text-center">
-      <p className="text-sm font-medium text-ink">{title}</p>
+      {title && <p className="text-sm font-medium text-ink">{title}</p>}
       <p className="mx-auto mt-1 max-w-sm text-sm text-ink-soft">{message}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -144,9 +144,10 @@ export function SectionHeading({ title, action }: { title: string; action?: Reac
   );
 }
 
-export function ErrorState({ message }: { message: string }) {
+export function ErrorState({ message, title }: { message: string; title?: string }) {
   return (
     <div role="alert" className="rounded-card border border-danger/40 bg-danger-soft p-4 text-sm text-danger">
+      {title && <p className="font-medium">{title}</p>}
       {message}
     </div>
   );

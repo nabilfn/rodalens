@@ -9,7 +9,7 @@ import { ArchiveVehicleButton } from "@/features/garage/components/vehicle-forms
 import { AddReadingForm } from "@/features/garage/components/reading-form";
 import { OdometerScanCard } from "@/features/garage/components/odometer-scan-card";
 import { AddServiceForm, CategoryLabel } from "@/features/garage/components/service-form";
-import { ErrorState, EmptyState } from "@/components/shared/states";
+import { ErrorState, EmptyState } from "@/components/shared/ui";
 import { Money } from "@/components/shared/forms";
 import type { MaintenanceReminderDto } from "@/lib/validation/schemas";
 

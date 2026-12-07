@@ -128,7 +128,7 @@ export function CompareClient({
   }
 
   return (
-    <form onSubmit={compare} className="flex max-w-xl flex-col gap-4">
+    <form onSubmit={compare} className="flex flex-col gap-4 lg:max-w-3xl">
       <Field label="What is this repair for?" hint="e.g. 60,000 km major service">
         <input className={inputClass} required maxLength={120} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
       </Field>
