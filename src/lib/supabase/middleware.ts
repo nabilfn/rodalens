@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/auth"];
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/auth", "/api/v1/health"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -38,6 +38,20 @@ export async function updateSession(request: NextRequest) {
   );
 
   if (!user && !isPublic) {
+    // API routes respond with the typed 401 envelope, never a page redirect.
+    if (path.startsWith("/api/")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "UNAUTHORIZED",
+            message: "Authentication required.",
+            requestId: globalThis.crypto.randomUUID(),
+            fields: {},
+          },
+        },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);

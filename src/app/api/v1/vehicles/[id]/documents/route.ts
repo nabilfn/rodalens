@@ -6,7 +6,7 @@ import { assertTrustedOrigin } from "@/lib/api/origin";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import type { DocumentKind } from "@/lib/ai/adapter";
 
-type Params = { params: Promise<{ vehicleId: string }> };
+type Params = { params: Promise<{ id: string }> };
 
 const ALLOWED_KINDS: DocumentKind[] = ["quote", "invoice", "service_receipt"];
 
@@ -16,7 +16,7 @@ const ALLOWED_KINDS: DocumentKind[] = ["quote", "invoice", "service_receipt"];
  * lands in Phase 6 before any AI-backed flow is publicly exposed.
  */
 export const POST = withApiErrors(async (request: NextRequest, { params }: Params) => {
-  const { vehicleId } = await params;
+  const { id: vehicleId } = await params;
   assertTrustedOrigin(request);
   const user = await requireAuthenticatedUser();
   await enforceRateLimit("upload", user.id);

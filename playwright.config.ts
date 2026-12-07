@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { config as loadEnv } from "dotenv";
+
+// Load .env.local so staging e2e runs against the configured Supabase project.
+loadEnv({ path: ".env.local" });
 
 /**
  * E2E requires a configured Supabase environment (local dev project) with
@@ -25,6 +29,13 @@ export default defineConfig({
           url: "http://localhost:3000",
           reuseExistingServer: true,
           timeout: 60_000,
+          // Next.js needs the Supabase vars at runtime; the config process
+          // loaded .env.local via dotenv, so forward them explicitly.
+          env: {
+            ...process.env,
+            NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+          },
         }
       : undefined,
 });
