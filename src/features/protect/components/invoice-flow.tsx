@@ -22,6 +22,7 @@ export function InvoiceForm({
     approvedTotalSen: number;
     invoiceTotalSen: number;
     deltaSen: number;
+    reconciliationId: string;
     matches: Array<{ kind: string; snapshotLineId: string | null; invoiceLineId: string | null; snapshotLine: { label: string; lineTotalSen: number } | null; invoiceLine: { label: string; lineTotalSen: number } | null; deltaSen: number | null; reason: string }>;
     warnings: string[];
   } | null>(null);
@@ -82,10 +83,12 @@ export function InvoiceForm({
     // Ambiguous items are left for the dedicated review screen; here we only
     // proceed when there are none.
     if (result.matches.some((m) => m.kind === "ambiguous")) return;
-    await call(`/api/v1/reconciliations/${"pending"}/confirm`, {
+    await call(`/api/v1/reconciliations/${result.reconciliationId}/confirm`, {
       method: "POST",
-      body: JSON.stringify({ reconciliationId: crypto.randomUUID(), resolvedAmbiguities: resolutions }),
-    }).then(() => setReconciled(true));
+      body: JSON.stringify({ reconciliationId: result.reconciliationId, resolvedAmbiguities: resolutions }),
+    }).then((ok) => {
+      if (ok) setReconciled(true);
+    });
   }
 
   async function close() {
@@ -97,18 +100,21 @@ export function InvoiceForm({
         categoryCode: "other",
         description: m.invoiceLine?.label ?? "Confirmed service",
       }));
+    if (actualLines.length === 0) return; // nothing confirmed performed yet
     await call(`/api/v1/sessions/${sessionId}/close`, {
       method: "POST",
       body: JSON.stringify({
-        reconciliationId: crypto.randomUUID(),
+        reconciliationId: result.reconciliationId,
         serviceDate: serviceDate || new Date().toISOString().slice(0, 10),
         odometerKm: odometerKm ? Number(odometerKm) : null,
-        actualLines: actualLines.length > 0 ? actualLines : [{ invoiceLineId: crypto.randomUUID(), categoryCode: "other", description: "Service completed" }],
-        idempotencyKey: `close-${sessionId}-${new Date().toISOString()}`,
+        actualLines,
+        idempotencyKey: `close-${sessionId}`,
       }),
-    }).then(() => {
-      setClosed(true);
-      if (onClosed) onClosed();
+    }).then((ok) => {
+      if (ok) {
+        setClosed(true);
+        if (onClosed) onClosed();
+      }
     });
   }
 

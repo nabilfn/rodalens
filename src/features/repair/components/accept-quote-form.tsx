@@ -40,7 +40,7 @@ export function AcceptQuoteForm({
         selectedLineIds: [...selected],
         adjustmentSen,
         expectedStatus: currentStatus === "draft" ? "quoted" : currentStatus,
-        idempotencyKey: `accept-${quote.id}-${new Date().toISOString()}`,
+        idempotencyKey: `accept-${quote.id}-${acceptedSnapshotId ?? "initial"}`,
         expectedAcceptedSnapshotId: acceptedSnapshotId,
       }),
     });

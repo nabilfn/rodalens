@@ -144,7 +144,10 @@ function toRecLine(row: InvoiceLineRow | Record<string, unknown>): RecLine {
   };
 }
 
-export async function reconcileInvoice(sessionId: string, invoiceId: string): Promise<ReconciliationResult> {
+export async function reconcileInvoice(
+  sessionId: string,
+  invoiceId: string,
+): Promise<ReconciliationResult & { reconciliationId: string }> {
   const { user, supabase, session } = await getOwnedSession(sessionId);
   if (session.status !== "work_completed") {
     throw new ApiError("CONFLICT", `Reconciliation requires the session to be work_completed (current: "${session.status}").`);
@@ -184,16 +187,20 @@ export async function reconcileInvoice(sessionId: string, invoiceId: string): Pr
   );
 
   // Persist as a draft reconciliation for review (not yet confirmed).
-  const { error } = await supabase.from("reconciliations").insert({
-    owner_id: user.id,
-    session_id: sessionId,
-    invoice_id: invoiceId,
-    snapshot_id: snapshot.id,
-    input_hash: invoiceHash(invLines, (invoice as InvoiceRow).adjustment_sen),
-    result_json: result,
-  });
+  const { data: recRow, error } = await supabase
+    .from("reconciliations")
+    .insert({
+      owner_id: user.id,
+      session_id: sessionId,
+      invoice_id: invoiceId,
+      snapshot_id: snapshot.id,
+      input_hash: invoiceHash(invLines, (invoice as InvoiceRow).adjustment_sen),
+      result_json: result,
+    })
+    .select("id")
+    .single();
   if (error) throw new ApiError("INTERNAL_ERROR", "Could not save the reconciliation draft.");
-  return result;
+  return { ...result, reconciliationId: recRow.id as string };
 }
 
 export const confirmReconciliationSchema = z

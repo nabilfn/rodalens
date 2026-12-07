@@ -82,10 +82,14 @@ export class UnconfiguredAiAdapter implements AiAdapter {
 export function getAiAdapter(): AiAdapter {
   const provider = process.env.AI_PROVIDER;
   const key = process.env.AI_API_KEY;
-  // No real provider is implemented at the foundation gate. When member 2
-  // wires one, branch on AI_PROVIDER here with server-only credentials.
+  const model = process.env.AI_MODEL;
+  // Provider wiring requires owner selection + credentials (LIVE_INTEGRATION
+  // plan step 4). Until then every request reports honestly as unavailable;
+  // manual entry remains the working path. No fabricated extractions.
   if (!provider || !key) {
     return new UnconfiguredAiAdapter();
   }
+  // Supported providers are wired in providers/<name>.ts once the owner
+  // selects one. Unknown values fail closed rather than guessing.
   return new UnconfiguredAiAdapter();
 }
