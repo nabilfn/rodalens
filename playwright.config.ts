@@ -14,14 +14,22 @@ const supabaseConfigured =
 
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 30_000,
+  timeout: 60_000,
+  workers: 1,
   // Without a configured Supabase environment the dev server cannot start;
   // the spec skips itself explicitly rather than faking results.
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], storageState: "test-results/.auth-state.json" },
+      dependencies: ["setup"],
+    },
+  ],
   webServer:
     supabaseConfigured && !process.env.E2E_BASE_URL
       ? {

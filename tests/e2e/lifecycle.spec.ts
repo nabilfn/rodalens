@@ -10,6 +10,11 @@ config({ path: ".env.local" });
  * cookie-less context.
  */
 
+async function ensureSignedIn(page: import("@playwright/test").Page) {
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app/, { timeout: 20_000 });
+}
+
 const supabaseConfigured =
   !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -21,17 +26,13 @@ test.beforeEach(() => {
 });
 
 // Dedicated idempotency + lifecycle test with precise line ids:
-test("repair lifecycle: accept idempotency, reconcile, close writeback once", async ({ page, browser }) => {
+test("repair lifecycle: accept idempotency, reconcile, close writeback once", async ({ page, playwright }) => {
   test.setTimeout(180_000);
   const email = process.env.E2E_TEST_EMAIL;
   const password = process.env.E2E_TEST_PASSWORD;
   test.skip(!email || !password, "Skipped: staging test account not configured.");
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email!);
-  await page.getByLabel("Password").fill(password!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/app/);
+await ensureSignedIn(page);
 
   // Vehicle + quote
   const v = await (await page.request.post("/api/v1/vehicles", { data: { make: "Idem", model: "Potency", year: 2019 } })).json();
@@ -143,11 +144,12 @@ test("repair lifecycle: accept idempotency, reconcile, close writeback once", as
   const fiveOhs = readings.filter((r: { km: number }) => r.km === 50500);
   expect(fiveOhs.length).toBe(1);
 
-  // Second-account isolation: cookie-less context cannot read the vehicle
-  const anonContext = await browser.newContext();
+  // Second-account isolation: a truly cookie-less context cannot read the vehicle
+  const anonBrowser = await playwright.chromium.launch();
+  const anonContext = await anonBrowser.newContext({ storageState: undefined });
   const anonGet = await anonContext.request.get(`/api/v1/vehicles/${v.data.id}`);
   expect(anonGet.status()).toBe(401);
-  await anonContext.close();
+  await anonBrowser.close();
 });
 
 async function getAccessToken(page: import("@playwright/test").Page): Promise<string> {

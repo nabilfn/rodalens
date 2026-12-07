@@ -8,6 +8,12 @@ import { test, expect } from "@playwright/test";
  * see docs/TEST_EVIDENCE.md for the full live checklist results.
  */
 
+async function ensureSignedIn(page: import("@playwright/test").Page) {
+  // storageState from the setup project pre-authenticates the context.
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app/, { timeout: 20_000 });
+}
+
 const supabaseConfigured =
   !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -26,9 +32,12 @@ test("landing page is publicly accessible", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
-test("unauthenticated user is redirected from /app to /login", async ({ page }) => {
+test("unauthenticated user is redirected from /app to /login", async ({ browser }) => {
+  const fresh = await browser.newContext({ storageState: undefined });
+  const page = await fresh.newPage();
   await page.goto("/app/garage");
   await expect(page).toHaveURL(/\/login/);
+  await fresh.close();
 });
 
 test("health endpoint responds", async ({ request }) => {
@@ -38,24 +47,18 @@ test("health endpoint responds", async ({ request }) => {
   expect(body.data.status).toBe("ok");
 });
 
-test("unauthenticated API requests are rejected", async ({ request }) => {
-  const res = await request.get("/api/v1/vehicles");
+test("unauthenticated API requests are rejected", async ({ browser }) => {
+  const fresh = await browser.newContext({ storageState: undefined });
+  const res = await fresh.request.get("/api/v1/vehicles");
   expect(res.status()).toBe(401);
+  await fresh.close();
 });
 
-test("authenticated API smoke: create and read vehicle (staging session)", async ({ page, browser }) => {
+test("authenticated API smoke: create and read vehicle (staging session)", async ({ page, playwright }) => {
   // Uses an authenticated browser session created through the real signup/login
   // flow. Requires email confirmation to be disabled OR a pre-confirmed test
   // account supplied via E2E_TEST_EMAIL / E2E_TEST_PASSWORD (staging only).
-  const email = process.env.E2E_TEST_EMAIL;
-  const password = process.env.E2E_TEST_PASSWORD;
-  test.skip(!email || !password, "Skipped: E2E_TEST_EMAIL/E2E_TEST_PASSWORD not provided for staging.");
-
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email!);
-  await page.getByLabel("Password").fill(password!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/app/, { timeout: 15_000 });
+  await ensureSignedIn(page);
 
   // Create a vehicle through the app API with the authenticated session
   const res = await page.request.post("/api/v1/vehicles", {
@@ -72,10 +75,11 @@ test("authenticated API smoke: create and read vehicle (staging session)", async
   // read the vehicle (401), matching the typed envelope contract. Cross-owner
   // (404 for user B) was verified directly against Postgres RLS — see
   // docs/TEST_EVIDENCE.md live checklist.
-  const anonContext = await browser.newContext();
-  const anonGet = await anonContext.request.get(`/api/v1/vehicles/${vehicle.id}`);
+  const anonBrowser = await playwright.chromium.launch();
+  const anonCtx = await anonBrowser.newContext({ storageState: undefined });
+  const anonGet = await anonCtx.request.get(`/api/v1/vehicles/${vehicle.id}`);
   expect(anonGet.status()).toBe(401);
-  await anonContext.close();
+  await anonBrowser.close();
 });
 
 test("two-account UI-level isolation (tracked)", async () => {

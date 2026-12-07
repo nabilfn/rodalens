@@ -2,6 +2,11 @@ import { test, expect } from "@playwright/test";
 import { config } from "dotenv";
 config({ path: ".env.local" });
 
+async function ensureSignedIn(page: import("@playwright/test").Page) {
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app/, { timeout: 20_000 });
+}
+
 const supabaseConfigured =
   !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -10,11 +15,8 @@ test.beforeEach(() => {
 });
 
 test("CSRF: cross-origin mutation rejected; non-browser allowed with auth", async ({ page }) => {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(process.env.E2E_TEST_EMAIL!);
-  await page.getByLabel("Password").fill(process.env.E2E_TEST_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/app/);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app/, { timeout: 20_000 });
 
   // Same-origin POST works
   const ok = await page.request.post("/api/v1/vehicles", {
@@ -42,14 +44,10 @@ test("CSRF: cross-origin mutation rejected; non-browser allowed with auth", asyn
 
 test("rate limiting: budget exhausted then 429", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(process.env.E2E_TEST_EMAIL!);
-  await page.getByLabel("Password").fill(process.env.E2E_TEST_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/app/);
+  await ensureSignedIn(page);
 
-  // Confirm bucket is 20/user/15min. Create 25 vehicle+quote pairs and confirm
-  // each; after 20 confirmations the limiter must return 429 RATE_LIMITED.
+  // Confirm bucket is 20/user/15min (shared by quote draft + confirm calls).
+  // Loop until the limiter trips; assert the 429 envelope code.
   const statuses: number[] = [];
   for (let i = 0; i < 22; i++) {
     const v = await (await page.request.post("/api/v1/vehicles", {
