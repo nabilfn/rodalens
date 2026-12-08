@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMaintenanceReminders } from "@/features/garage/services/maintenance";
 import { PageHeader, Card, EmptyState, StatusChip, SectionHeading } from "@/components/shared/ui";
@@ -13,6 +14,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default async function MaintenancePage() {
+  await connection(); // per-request data (dates, session-scoped queries)
   const supabase = await createSupabaseServerClient();
   const cookieStore = await cookies();
   const requested = cookieStore.get("rl_vehicle")?.value ?? null;

@@ -1,10 +1,12 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PageHeader, Card, EmptyState, SectionHeading, StatusChip, btnSecondary } from "@/components/shared/ui";
 import { getPassport } from "@/features/passport/services/passport";
 import { formatRm } from "@/lib/validation/schemas";
 
 export default async function PassportPage() {
+  await connection(); // per-request data (dates, session-scoped queries)
   const supabase = await createSupabaseServerClient();
   const cookieStore = await cookies();
   const requested = cookieStore.get("rl_vehicle")?.value ?? null;

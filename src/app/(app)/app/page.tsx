@@ -5,9 +5,11 @@ import { getDashboard } from "@/features/garage/services/dashboard";
 import {
   PageHeader, Card, Metric, StatusChip, SectionHeading, EmptyState, btnPrimary, btnLime, btnSecondary,
 } from "@/components/shared/ui";
+import { connection } from "next/server";
 import Link from "next/link";
 
 export default async function HomePage() {
+  await connection(); // per-request data (dates, session-scoped queries)
   const user = await requireAuthenticatedUser();
   const supabase = await createSupabaseServerClient();
   const cookieStore = await cookies();

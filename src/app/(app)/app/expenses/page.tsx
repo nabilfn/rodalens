@@ -1,5 +1,6 @@
 import { getExpenses, type ExpenseFilters } from "@/features/garage/services/expenses";
 import { PageHeader, Metric, Card, SectionHeading, EmptyState } from "@/components/shared/ui";
+import { connection } from "next/server";
 import Link from "next/link";
 import { formatRm } from "@/lib/validation/schemas";
 import { CATEGORY_LABELS } from "@/features/garage/components/service-form";
@@ -10,6 +11,7 @@ export default async function ExpensesPage({
 }: {
   searchParams: Promise<{ vehicleId?: string; period?: string }>;
 }) {
+  await connection(); // per-request data (dates, session-scoped queries)
   const params = await searchParams;
   const period = params.period ?? "all";
   const now = new Date();

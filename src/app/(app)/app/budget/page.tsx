@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PageHeader, Card, EmptyState, Metric, SectionHeading, StatusChip } from "@/components/shared/ui";
 import { getBudgetPlan, BUDGET_HORIZONS, type BudgetHorizon } from "@/features/garage/services/budget";
@@ -10,6 +11,7 @@ export default async function BudgetPage({
 }: {
   searchParams: Promise<{ horizon?: string; contribution?: string }>;
 }) {
+  await connection(); // per-request data (dates, session-scoped queries)
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
   const cookieStore = await cookies();
