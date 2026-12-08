@@ -3,6 +3,18 @@ import { ApiError } from "@/lib/api/envelope";
 import type { CreateOdometerInput, OdometerDto } from "@/lib/validation/schemas";
 import type { OdometerReadingRow } from "@/types/database";
 
+async function latestMatching(vehicleId: string, km: number, observedAt: string): Promise<OdometerReadingRow | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("odometer_readings")
+    .select("*")
+    .eq("vehicle_id", vehicleId)
+    .eq("km", km)
+    .eq("observed_at", observedAt)
+    .maybeSingle();
+  return (data as OdometerReadingRow) ?? null;
+}
+
 function toDto(row: OdometerReadingRow): OdometerDto {
   return {
     id: row.id,
@@ -107,18 +119,31 @@ export async function addOdometerReading(
     };
   }
 
+  // Upsert on the (vehicle_id, km, observed_at) unique index (migration 0007):
+  // concurrent identical submits all resolve to the single stored row instead
+  // of racing inserts. ignoreDuplicates=false because the serial check above
+  // already routed corrections/existing rows.
   const { data, error } = await supabase
     .from("odometer_readings")
-    .insert({
-      owner_id: user.id,
-      vehicle_id: vehicleId,
-      km: input.km,
-      observed_at: input.observedAt,
-      source: input.source,
-      note: input.note ?? null,
-    })
+    .upsert(
+      {
+        owner_id: user.id,
+        vehicle_id: vehicleId,
+        km: input.km,
+        observed_at: input.observedAt,
+        source: input.source,
+        note: input.note ?? null,
+      },
+      { onConflict: "vehicle_id,km,observed_at", ignoreDuplicates: true },
+    )
     .select("*")
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError("INTERNAL_ERROR", "Could not save the reading.");
+  if (!data) {
+    // Lost the upsert race: fetch the winning row.
+    const existing = await latestMatching(vehicleId, input.km, input.observedAt);
+    if (existing) return toDto(existing);
+    throw new ApiError("INTERNAL_ERROR", "Could not save the reading.");
+  }
   return toDto(data as OdometerReadingRow);
 }
