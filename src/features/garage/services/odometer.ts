@@ -58,6 +58,17 @@ export async function addOdometerReading(
 ): Promise<OdometerDto> {
   const { user, supabase } = await getOwnedVehicleRow(vehicleId);
 
+  // Future-dated readings would create misleading confirmed history. Allow a
+  // small timezone grace (Asia/Kuala_Lumpur is UTC+8) of one day.
+  const todayKl = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+  if (input.observedAt > todayKl) {
+    throw new ApiError(
+      "VALIDATION_ERROR",
+      `The reading date ${input.observedAt} is in the future. Enter the date the odometer was actually observed.`,
+      { observedAt: "future_date" },
+    );
+  }
+
   if (!input.isCorrection) {
     const previous = await latestReading(vehicleId);
     if (previous && input.km < previous.km) {
@@ -72,6 +83,28 @@ export async function addOdometerReading(
     throw new ApiError("VALIDATION_ERROR", "A correction requires a note explaining it.", {
       note: "required_for_correction",
     });
+  }
+
+  // Duplicate hygiene: an identical reading (same day + same km) is almost
+  // always a double-submit; return the existing row rather than storing noise.
+  const { data: existing } = await supabase
+    .from("odometer_readings")
+    .select("id, vehicle_id, km, observed_at, source, note, created_at")
+    .eq("vehicle_id", vehicleId)
+    .eq("km", input.km)
+    .eq("observed_at", input.observedAt)
+    .maybeSingle();
+  if (existing) {
+    const e = existing as unknown as OdometerReadingRow;
+    return {
+      id: e.id,
+      vehicleId: e.vehicle_id,
+      km: e.km,
+      observedAt: e.observed_at,
+      source: e.source,
+      note: e.note,
+      createdAt: e.created_at,
+    };
   }
 
   const { data, error } = await supabase

@@ -14,13 +14,15 @@ export default async function ExpensesPage({
   const period = params.period ?? "all";
   const now = new Date();
   let from: string | undefined;
+  let to: string | undefined;
   if (period === "month") {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    from = d.toISOString().slice(0, 10);
+    from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+    to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
   } else if (period === "year") {
     from = `${now.getUTCFullYear()}-01-01`;
+    to = `${now.getUTCFullYear()}-12-31`;
   }
-  const filters: ExpenseFilters = { vehicleId: params.vehicleId, from, to: undefined };
+  const filters: ExpenseFilters = { vehicleId: params.vehicleId, from, to };
   const summary = await getExpenses(filters);
 
   const periodOptions = [
