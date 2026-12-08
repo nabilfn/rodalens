@@ -283,10 +283,13 @@ export async function closeSession(
 ): Promise<{ status: string; alreadyClosed: boolean }> {
   const { user, supabase, session } = await getOwnedSession(sessionId);
 
-  // Idempotency: identical retry returns existing result.
+  // Idempotency FIRST: a concurrent identical close must return the original
+  // result — including when the winner already flipped the session to closed
+  // (otherwise the loser would fail the reconciled-status check and report a
+  // misleading "reload and retry" that can never succeed).
   const { data: existing } = await supabase
     .from("operation_requests")
-    .select("id, request_hash")
+    .select("id, request_hash, result_entity_id")
     .eq("session_id", sessionId)
     .eq("operation", "close")
     .eq("idempotency_key", input.idempotencyKey)
@@ -296,6 +299,26 @@ export async function closeSession(
       throw new ApiError("CONFLICT", "This idempotency key was already used with a different close request.");
     }
     return { status: session.status, alreadyClosed: true };
+  }
+
+  // A concurrently-completed close (session already closed, same reviewed
+  // reconciliation, same payload) is an idempotent success even when the
+  // operation_requests row has not landed yet.
+  if (session.status === "closed") {
+    const { data: rec } = await supabase
+      .from("reconciliations")
+      .select("id, snapshot_id, owner_id, invoice_id")
+      .eq("id", input.reconciliationId)
+      .maybeSingle();
+    if (
+      rec &&
+      (rec as { owner_id?: string }).owner_id === user.id &&
+      session.accepted_snapshot_id &&
+      (rec as { snapshot_id?: string }).snapshot_id === session.accepted_snapshot_id
+    ) {
+      return { status: "closed", alreadyClosed: true };
+    }
+    throw new ApiError("CONFLICT", "This session is already closed.");
   }
 
   if (session.status !== "reconciled") {
@@ -372,8 +395,37 @@ export async function closeSession(
     }
   }
 
-  // Close via Repair's state service.
-  const closed = await transitionSession(sessionId, "closed", "reconciled");
+  // Close via Repair's state service. Under a concurrent duplicate close the
+  // loser may observe a stale "reconciled" row and fail the transition here —
+  // that race is an idempotent success, not an error to reload.
+  let closed;
+  try {
+    closed = await transitionSession(sessionId, "closed", "reconciled");
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "CONFLICT") {
+      // Another identical close won the race. Verify final state and succeed
+      // idempotently (writeback is duplicate-protected upstream).
+      const { data: finalSession } = await supabase
+        .from("repair_sessions")
+        .select("id, status, accepted_snapshot_id")
+        .eq("id", sessionId)
+        .maybeSingle();
+      const { data: recCheck } = await supabase
+        .from("reconciliations")
+        .select("id, snapshot_id, owner_id")
+        .eq("id", input.reconciliationId)
+        .maybeSingle();
+      if (
+        (finalSession as { status?: string } | null)?.status === "closed" &&
+        (recCheck as { owner_id?: string } | null)?.owner_id === user.id &&
+        (finalSession as { accepted_snapshot_id?: string } | null)?.accepted_snapshot_id ===
+          (recCheck as { snapshot_id?: string } | null)?.snapshot_id
+      ) {
+        return { status: "closed", alreadyClosed: true };
+      }
+    }
+    throw error;
+  }
 
   const { error: opError } = await supabase.from("operation_requests").insert({
     owner_id: user.id,

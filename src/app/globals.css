@@ -1,40 +1,89 @@
 @import "tailwindcss";
 
 /*
- * RodaLens design tokens (docs/DESIGN_SYSTEM.md).
- * Light-first, restrained; no gradients or glassmorphism.
- * Geist sans is available via next/font in layout.tsx.
+ * RodaLens design tokens v1.1 (docs/DESIGN_SYSTEM.md + v1.1 direction).
+ * Premium automotive/financial: editorial typography, purposeful density,
+ * calm surfaces, controlled lime accent. No decorative gradients.
  */
 @theme {
-  --color-obsidian: #111820;
-  --color-volt: #c4f82a;
-  --color-offwhite: #f5f5f0;
-  --color-titanium: #737f8c;
-  --color-ink: #17212b;
-  --color-line: #d9dfe3;
+  /* Core palette */
+  --color-obsidian: #141a1e;   /* dark shell / primary dark */
+  --color-obsidian-soft: #1d252b;
+  --color-volt: #c4f82a;       /* controlled action accent — dark text on lime */
+  --color-canvas: #f4f5f2;     /* warm page canvas */
+  --color-surface: #ffffff;    /* card surface */
+  --color-ink: #17212b;        /* primary text */
+  --color-ink-soft: #55616c;   /* secondary text (validated) */
+  --color-line: #dde2e4;       /* borders */
+  --color-line-soft: #e9edee;
+
+  /* Legacy aliases (existing components); migrate opportunistically */
+  --color-offwhite: #f4f5f2;
+  --color-titanium: #55616c;
+  --color-ink-soft-alias: #55616c;
+
+  /* Semantic — status never colour-only (paired with icon + label) */
   --color-success: #16634d;
+  --color-success-soft: #e7f2ee;
   --color-warning: #8a5300;
+  --color-warning-soft: #f9efe0;
   --color-danger: #a12c33;
+  --color-danger-soft: #f9e9ea;
+  --color-info: #2b4a63;
+  --color-info-soft: #e8eff5;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 
-  --radius-card: 8px;
-  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --radius-chip: 999px;
 }
 
 body {
-  background-color: var(--color-offwhite);
+  background-color: var(--color-canvas);
   color: var(--color-ink);
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Visible keyboard focus everywhere (design system: keyboard focus required) */
 :focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-obsidian);
+  outline-offset: -2px; /* inside the element so adjacent nav items never overlap */
+  border-radius: 4px;
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Editorial page heading rhythm */
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.page-subtitle {
+  color: var(--color-ink-soft);
+  font-size: 0.9rem;
+}
+
+/* Kicker: small uppercase section label */
+.kicker {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

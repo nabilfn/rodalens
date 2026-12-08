@@ -29,7 +29,7 @@ test.beforeEach(() => {
 test("landing page is publicly accessible", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("workshop");
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
 });
 
 test("unauthenticated user is redirected from /app to /login", async ({ browser }) => {

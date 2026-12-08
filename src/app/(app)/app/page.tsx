@@ -1,100 +1,152 @@
-import Link from "next/link";
+import { cookies } from "next/headers";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
-import { listVehicles } from "@/features/garage/services/vehicles";
-import { latestReading } from "@/features/garage/services/odometer";
-import { listSessions } from "@/features/repair/services/sessions";
-import { EmptyState, ErrorState } from "@/components/shared/states";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getDashboard } from "@/features/garage/services/dashboard";
+import {
+  PageHeader, Card, Metric, StatusChip, SectionHeading, EmptyState, btnPrimary, btnLime, btnSecondary,
+} from "@/components/shared/ui";
+import { connection } from "next/server";
+import Link from "next/link";
 
-export default async function AppOverviewPage() {
+export default async function HomePage() {
+  await connection(); // per-request data (dates, session-scoped queries)
   const user = await requireAuthenticatedUser();
+  const supabase = await createSupabaseServerClient();
+  const cookieStore = await cookies();
+  const requested = cookieStore.get("rl_vehicle")?.value ?? null;
 
-  let vehicles: Awaited<ReturnType<typeof listVehicles>> = [];
-  let sessions: Awaited<ReturnType<typeof listSessions>> = [];
-  let vehiclesError: string | null = null;
-  try {
-    vehicles = await listVehicles();
-  } catch {
-    vehiclesError = "Could not load your vehicles. Please try again later.";
-  }
-  try {
-    sessions = await listSessions();
-  } catch {
-    sessions = [];
+  const { data: vehicles } = await supabase
+    .from("vehicles")
+    .select("id, make, model, variant, year")
+    .is("archived_at", null)
+    .order("created_at", { ascending: true });
+  const list = (vehicles ?? []) as Array<{ id: string; make: string; model: string; variant: string | null; year: number }>;
+
+  if (list.length === 0) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader kicker="Home" title={`Welcome, ${user.email?.split("@")[0]}`} subtitle="Your vehicle ownership command centre." />
+        <EmptyState
+          title="Add your first vehicle"
+          message="RodaLens tracks mileage, maintenance and service spending per vehicle. Everything starts here."
+          action={<Link href="/app/garage" className={btnPrimary}>Go to Garage</Link>}
+        />
+      </div>
+    );
   }
 
-  const readings = await Promise.all(
-    vehicles.map(async (v) => ({
-      vehicleId: v.id,
-      reading: await latestReading(v.id).catch(() => null),
-    })),
-  );
-  const openSessions = sessions.filter((s) => !["closed", "cancelled"].includes(s.status));
+  const activeId = list.find((v) => v.id === requested)?.id ?? list[0].id;
+  const dash = await getDashboard(activeId);
+  const dueItems = dash.maintenance.filter((m) => m.status === "due");
+  const upcoming = dash.maintenance.filter((m) => m.status === "upcoming");
+  const nextDue = dueItems[0] ?? upcoming[0] ?? null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-xl font-semibold text-ink">Your overview</h1>
-        <p className="mt-1 text-sm text-titanium">Signed in as {user.email}</p>
-      </header>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        kicker="Home"
+        title={`${dash.vehicle.make} ${dash.vehicle.model}${dash.vehicle.variant ? ` ${dash.vehicle.variant}` : ""}`}
+        subtitle={`Active vehicle · ${dash.vehicle.year} · switch vehicles in the sidebar`}
+        actions={
+          <>
+            <Link href="/app/verify" className={btnLime}>Scan quotation</Link>
+            <Link href={`/app/garage/${dash.vehicle.id}`} className={btnSecondary}>Open Garage</Link>
+          </>
+        }
+      />
 
-      {vehiclesError && <ErrorState message={vehiclesError} />}
+      {/* Key metrics */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Metric
+          label="Latest mileage"
+          value={dash.latestReading ? `${dash.latestReading.km.toLocaleString("en-MY")} km` : "—"}
+          sub={dash.latestReading ? `Confirmed ${dash.latestReading.observedAt}` : "No reading recorded"}
+        />
+        <Metric
+          label="Driving rate"
+          value={dash.drivingRate.kmPerDay ? `${dash.drivingRate.kmPerDay} km/day` : "—"}
+          sub={dash.drivingRate.note ? (dash.drivingRate.note.length > 60 ? dash.drivingRate.note.slice(0, 60) + "…" : dash.drivingRate.note) : undefined}
+          tone="default"
+        />
+        <Metric
+          label="Next service (est.)"
+          value={dash.estimatedNextServiceDate ?? "—"}
+          sub={dash.estimatedNextServiceDate ? "Estimate from your driving rate — not a confirmed date" : "Unknown without enough readings"}
+        />
+        <Metric
+          label="Recorded spend"
+          value={`RM${(dash.spendTotalSen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2 })}`}
+          sub={`${dash.recordedServiceCount} document-supported record${dash.recordedServiceCount === 1 ? "" : "s"}`}
+        />
+      </div>
 
-      <section aria-labelledby="vehicles-heading">
-        <div className="flex items-baseline justify-between">
-          <h2 id="vehicles-heading" className="text-base font-semibold text-ink">Vehicles</h2>
-          <Link href="/app/garage" className="text-sm text-ink underline">Garage →</Link>
-        </div>
-        {!vehiclesError && vehicles.length === 0 && (
-          <div className="mt-2">
-            <EmptyState message="No vehicles yet. Add your first vehicle in the Garage to begin." />
-          </div>
-        )}
-        {vehicles.length > 0 && (
-          <ul className="mt-2 flex flex-col gap-2">
-            {vehicles.map((v) => {
-              const reading = readings.find((r) => r.vehicleId === v.id)?.reading ?? null;
-              return (
-                <li key={v.id} className="rounded-card border border-line bg-white p-4 text-sm">
-                  <Link href={`/app/garage/${v.id}`} className="font-medium text-ink hover:underline">
-                    {v.make} {v.model}{v.variant ? ` ${v.variant}` : ""}
-                  </Link>
-                  <span className="tabular ml-2 text-titanium">
-                    {reading ? `${reading.km.toLocaleString("en-MY")} km · ${reading.observedAt}` : "no mileage recorded"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+      {/* Maintenance strip */}
+      <section className="flex flex-col gap-3">
+        <SectionHeading
+          title="Maintenance"
+          action={<Link href="/app/maintenance" className="text-sm text-ink underline">All items →</Link>}
+        />
+        {dash.maintenance.length === 0 ? (
+          <EmptyState
+            title="No maintenance rules for this model yet"
+            message="Due tracking appears once verified interval rules exist for your vehicle's make and model."
+          />
+        ) : nextDue ? (
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <StatusChip
+                  tone={nextDue.status === "due" ? "warning" : "info"}
+                  icon={nextDue.status === "due" ? "●" : "○"}
+                  label={nextDue.status === "due" ? "Due now" : "Upcoming"}
+                />
+                <p className="mt-2 text-sm font-medium text-ink">{nextDue.categoryCode.replace(/_/g, " ")}</p>
+                <p className="mt-0.5 text-xs text-ink-soft">
+                  {nextDue.basis !== "none" ? `${nextDue.basis} interval ${nextDue.status === "due" ? "reached" : "approaching"}` : "No recorded history"}
+                  {nextDue.estimatedDueDate && ` · est. ${nextDue.estimatedDueDate}`}
+                </p>
+              </div>
+              <Link href="/app/maintenance" className={btnSecondary}>Review</Link>
+            </div>
+          </Card>
+        ) : (
+          <Card>
+            <StatusChip tone="success" icon="✓" label="All in interval" />
+            <p className="mt-2 text-sm text-ink">Every tracked item is within its sourced interval.</p>
+          </Card>
         )}
       </section>
 
-      <section aria-labelledby="sessions-heading">
-        <div className="flex items-baseline justify-between">
-          <h2 id="sessions-heading" className="text-base font-semibold text-ink">
-            Open repairs {openSessions.length > 0 && <span className="text-titanium">({openSessions.length})</span>}
-          </h2>
-          <Link href="/app/repair" className="text-sm text-ink underline">Repair →</Link>
-        </div>
-        {openSessions.length === 0 && (
-          <div className="mt-2">
-            <EmptyState message="No open repairs. Start a session when you receive a quotation." />
+      {/* Active repair + quick actions */}
+      <section className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <p className="kicker">Active repair</p>
+          {dash.activeSession ? (
+            <>
+              <p className="mt-2 text-sm font-medium text-ink">{dash.activeSession.title}</p>
+              <StatusChip tone="info" label={dash.activeSession.status} />
+              <div className="mt-3">
+                <Link href={`/app/repair/${dash.activeSession.id}`} className={btnSecondary}>Open session</Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-ink-soft">No repair in progress.</p>
+              <div className="mt-3">
+                <Link href="/app/repair" className={btnSecondary}>Start a session</Link>
+              </div>
+            </>
+          )}
+        </Card>
+        <Card>
+          <p className="kicker">Quick actions</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Link href={`/app/garage/${dash.vehicle.id}`} className={btnSecondary}>Update mileage</Link>
+            <Link href="/app/verify" className={btnSecondary}>Enter a quotation</Link>
+            <Link href={`/app/garage/${dash.vehicle.id}#history-heading`} className={btnSecondary}>Log a service</Link>
           </div>
-        )}
-        {openSessions.length > 0 && (
-          <ul className="mt-2 flex flex-col gap-2">
-            {openSessions.map((s) => (
-              <li key={s.id} className="rounded-card border border-line bg-white p-4 text-sm">
-                <Link href={`/app/repair/${s.id}`} className="font-medium text-ink hover:underline">{s.title}</Link>
-                <span className="ml-2 rounded-control bg-offwhite px-2 py-0.5 text-xs text-ink ring-1 ring-line">{s.status}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        </Card>
       </section>
-
-      <p className="text-xs text-titanium">
-        RodaLens is informational: it does not diagnose faults or guarantee prices. Assessments use curated evidence only — where evidence is insufficient, that is stated.
-      </p>
     </div>
   );
 }

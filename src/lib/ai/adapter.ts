@@ -49,7 +49,38 @@ export interface AiAdapter {
   readonly configured: boolean;
   /** Strict, validated extraction; throws AiUnavailableError when unconfigured. */
   extractDocument(request: ExtractionRequest): Promise<ExtractionResult>;
+  /**
+   * F03: extract total odometer from a dashboard photo. Distinguishes ODO
+   * from Trip A/B; returns null when unreadable — never invents a reading.
+   */
+  extractOdometer(request: { content: ArrayBuffer; mimeType: string }): Promise<OdometerScanResult>;
+  /**
+   * F07: grounded vehicle-aware answer. Context is assembled server-side from
+   * the owner's own records; the model may only use supplied context and must
+   * answer in the requested language. Non-streaming single turn.
+   */
+  answerQuestion(request: AskRequest): Promise<AskResult>;
 }
+
+export interface AskRequest {
+  question: string;          // user question, max 500 chars, validated upstream
+  context: string;           // server-assembled grounded context (structured text)
+  language: "en" | "bm" | "mixed";
+}
+
+export const askResultSchema = z.object({
+  answer: z.string().min(1).max(2000),
+  sourceIds: z.array(z.string().max(64)).max(10),
+});
+export type AskResult = z.infer<typeof askResultSchema>;
+
+export const odometerScanSchema = z.object({
+  odometerKm: z.number().int().min(0).max(3_000_000).nullable(),
+  unit: z.enum(["km", "miles", "unknown"]),
+  confidence: z.number().min(0).max(1).nullable().optional(),
+  warnings: z.array(z.string().max(200)).max(5),
+});
+export type OdometerScanResult = z.infer<typeof odometerScanSchema>;
 
 export class AiUnavailableError extends Error {
   constructor(reason: string) {
@@ -78,6 +109,14 @@ export class UnconfiguredAiAdapter implements AiAdapter {
     throw new AiUnavailableError(
       "no AI provider is configured. Use manual entry; document analysis is disabled.",
     );
+  }
+
+  async extractOdometer(): Promise<OdometerScanResult> {
+    throw new AiUnavailableError("no AI provider is configured. Enter the odometer manually.");
+  }
+
+  async answerQuestion(): Promise<AskResult> {
+    throw new AiUnavailableError("no AI provider is configured. Ask is unavailable right now.");
   }
 }
 

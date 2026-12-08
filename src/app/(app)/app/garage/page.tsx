@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import { listVehicles } from "@/features/garage/services/vehicles";
 import { latestReading } from "@/features/garage/services/odometer";
-import { EmptyState, ErrorState } from "@/components/shared/states";
+import { EmptyState, ErrorState } from "@/components/shared/ui";
 import { AddVehicleForm } from "@/features/garage/components/vehicle-forms";
 
 export default async function GaragePage() {

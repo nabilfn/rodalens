@@ -97,3 +97,29 @@ Executed via Supabase CLI (`db push`, `db query`), REST with real JWTs for dispo
 - Sample: 1 synthetic quotation image (clearly labelled fixture; ground truth: 3 line items, SST adjustment, known total). Results: documentKind correct; 3/3 labels, quantities, unit and line totals exact; totalSen exact (21942); adjustment initially null → prompt fix (taxes/discounts never line items) → adjustment 1242 exact and `sum(lines)+adjustment == total` reconciles.
 - Recorded limitations: n=1 synthetic sample; NOT an accuracy claim. Real consented samples required per docs/AI_AND_PRICING.md before any accuracy statement.
 - Adapter behaviour tested with mocked fetch: compliant request construction (model, json_object, image part, untrusted-data instruction), malformed JSON → reviewable error, total mismatch → warning (never silently corrected), 401 → no retry, 503 → one bounded retry, unconfigured → honest failure.
+
+
+## Final validation round (2026-12-07, commit history through 6c3b229+)
+
+### Full-lifecycle e2e (new, live staging)
+`tests/e2e/lifecycle.spec.ts` — vehicle → odometer (incl. backwards-reading 409) → prior service → quote draft → confirm (totals reconciliation) → accept with idempotency (retry → same snapshot; mismatched payload → 409) → transitions approved→in_progress→work_completed → invoice confirm → reconcile (zero delta, all matched) → reconciliation confirm → close with service writeback + odometer → close retry (no duplicate records) → service history contains exactly one document-supported record → second-account isolation 401. **PASS**
+
+Security e2e (`zz-security.spec.ts`): cross-origin mutation → 403; cross-site fetch metadata → 403; rate limiter budget exhaustion → 429 RATE_LIMITED after budget consumed. **PASS**
+
+Infrastructure fixes made during this round (all real defects):
+- Confirmed quotes were completely immutable — blocked the app's own draft→confirmed transition. Fixed with conditional triggers (migration 0005, `WHEN (old.state <> 'draft')`).
+- `confirmQuote` did not advance the session draft→quoted (accept then always 409'd). Fixed via shared state service.
+- `closeSession` selected reconciliation without `owner_id` column → false NOT_FOUND. Fixed.
+- `GET /api/v1/quotes/{id}/lines` added (owned read needed by accept flow and e2e).
+- Trusted-origin checks were missing on vehicles/quotes/invoices/sessions/odometer/services mutations → added to all.
+- Rate limiting was absent on quote/invoice write paths → wired (`confirm` bucket).
+- e2e auth infrastructure: setup-project storageState reuse; anon-context isolation with explicit `storageState: undefined`.
+
+### ILMU evaluation (12 synthetic docs)
+See `docs/AI_EVALUATION.md`. Headline: 28/28 line detection, 27/28 line totals, 12/12 adjustments, 10/10 grand totals on readable docs; smudged-amount integrity fixed (model no longer invents unclear amounts — returns null + warnings).
+
+### Curated data
+Honda City 1.5 GN2 (MY) official maintenance schedule imported to staging (7 verified rules, 7 eligible published-price references, single source group — Verify honestly reports insufficient-evidence ranges until independent sources are collected). End-to-end verified: reminders show `due` with sourced provenance.
+
+### Visual QA
+15/15 screenshots at 375px and 768px across landing/login/app/garage/verify/repair/protect: no horizontal overflow, working bottom nav, readable hierarchy. Disposable test fixtures cleaned from staging afterwards.
