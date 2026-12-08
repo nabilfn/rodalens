@@ -53,6 +53,25 @@ describe("odometer service", () => {
     expect(latest?.km).toBe(55000);
   });
 
+  it("rejects future-dated readings", async () => {
+    sharedMock().__setTables({ vehicles: [{ id: "v-1", owner_id: "singleton-owner" }], odometer_readings: [] });
+    const future = new Date(Date.now() + 8 * 3600_000 + 7 * 86_400_000).toISOString().slice(0, 10);
+    await expect(
+      addOdometerReading("v-1", { km: 1000, observedAt: future, source: "manual", note: null, isCorrection: false }),
+    ).rejects.toSatisfy((e: unknown) => e instanceof ApiError && e.code === "VALIDATION_ERROR");
+  });
+
+  it("returns the existing row for an identical same-day reading (duplicate protection)", async () => {
+    sharedMock().__setTables({
+      vehicles: [{ id: "v-1", owner_id: "singleton-owner" }],
+      odometer_readings: [{ id: "od-dup", km: 5000, observed_at: "2026-12-02", vehicle_id: "v-1", owner_id: "singleton-owner" }],
+    });
+    const dto = await addOdometerReading("v-1", { km: 5000, observedAt: "2026-12-02", source: "manual", note: null, isCorrection: false });
+    expect(dto.id).toBe("od-dup"); // existing row returned, not a duplicate insert
+    // and no insert was issued
+    expect(sharedMock().__inserted["odometer_readings"] ?? []).toHaveLength(0);
+  });
+
   it("treats another owner's vehicle as not found", async () => {
     sharedMock().__setTables({ vehicles: [{ id: "v-1", owner_id: "owner-b" }], odometer_readings: [] });
     await expect(

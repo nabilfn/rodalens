@@ -49,8 +49,8 @@ export function createServerMock(ownerId: string) {  const tables: Record<string
         ({
           select: () => ({
             maybeSingle: async () => {
-              const conflictCol = opts?.onConflict ?? "id";
-              const existing = (tables[table] ??= []).find((r) => r[conflictCol] === payload[conflictCol]);
+              const cols = (opts?.onConflict ?? "id").split(",").map((s) => s.trim());
+              const existing = (tables[table] ??= []).find((r) => cols.every((col) => r[col] === payload[col]));
               if (existing && opts?.ignoreDuplicates) return { data: null, error: null };
               if (existing) Object.assign(existing, payload);
               else (tables[table] ??= []).push(payload);

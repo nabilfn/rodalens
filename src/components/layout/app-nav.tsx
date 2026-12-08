@@ -10,6 +10,14 @@ import { Wordmark } from "@/components/shared/wordmark";
  * compact brand. Mobile: 4 primary destinations + More sheet.
  */
 
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  primary?: boolean;
+  alsoMatches?: string[];
+};
+
 export interface NavVehicle {
   id: string;
   make: string;
@@ -18,10 +26,7 @@ export interface NavVehicle {
   variant: string | null;
 }
 
-const GROUPS: Array<{
-  label: string;
-  items: Array<{ href: string; label: string; icon: React.ReactNode; primary?: boolean }>;
-}> = [
+const GROUPS: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "Overview",
     items: [
@@ -48,7 +53,7 @@ const GROUPS: Array<{
   {
     label: "Ownership",
     items: [
-      { href: "/app/expenses", label: "Expenses & Budget", icon: <ExpenseIcon /> },
+      { href: "/app/expenses", label: "Expenses & Budget", icon: <ExpenseIcon />, alsoMatches: ["/app/budget"] },
       { href: "/app/documents", label: "Documents", icon: <DocIcon /> },
     ],
   },
@@ -76,7 +81,16 @@ export function AppSidebar({ vehicles, activeVehicleId }: { vehicles: NavVehicle
             <p className="kicker px-3">{group.label}</p>
             <ul className="mt-1">
               {group.items.map((item) => {
-                const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                // Segment-aware matching: "/app" is exact-only so it never
+                // lights up alongside "/app/garage"; deeper items match their
+                // own segment ("/app/garage" and "/app/garage/[id]").
+                const aliases = "alsoMatches" in item ? (item.alsoMatches as string[]) : [];
+                const matches =
+                  aliases.some((a) => pathname === a || pathname.startsWith(a + "/")) ||
+                  pathname === item.href ||
+                  pathname.startsWith(item.href + "/");
+                const active =
+                  item.href === "/app" ? pathname === "/app" : matches;
                 return (
                   <li key={item.href}>
                     <Link
@@ -230,7 +244,15 @@ function HomeIcon() {
   return <svg width="17" height="17" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1v-8z" {...stroke} stroke="currentColor" /></svg>;
 }
 function GarageIcon() {
-  return <svg width="17" height="17" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9z" {...stroke} stroke="currentColor" /><circle cx="9" cy="13" r="1.4" fill="currentColor" stroke="none" /><circle cx="15" cy="13" r="1.4" fill="currentColor" stroke="none" /></svg>;
+  // Distinct "garage/cars" glyph — deliberately different from the house icon.
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24">
+      <path d="M3 21v-8l2-5h14l2 5v8" {...stroke} stroke="currentColor" />
+      <path d="M3 13h18" {...stroke} stroke="currentColor" />
+      <circle cx="7.5" cy="17" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="16.5" cy="17" r="1.3" fill="currentColor" stroke="none" />
+    </svg>
+  );
 }
 function VerifyIcon() {
   return <svg width="17" height="17" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" {...stroke} stroke="currentColor" /><path d="M20 20l-3.5-3.5" {...stroke} stroke="currentColor" /></svg>;

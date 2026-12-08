@@ -67,7 +67,10 @@ const CASES = [
 const results: Array<Record<string, unknown>> = [];
 
 describe("Ask RodaLens — live ILMU evaluation (8 cases)", () => {
-  it.skipIf(!live)("runs the full evaluation through service+adapter", async () => {
+  // Opt-in: live-provider eval with fuzzy LLM assertions is inherently
+  // variance-prone; not part of default CI (which must be deterministic).
+  // Run explicitly with: ASK_EVAL_LIVE=1 npx vitest run tests/unit/ask-eval.test.ts
+  it.skipIf(!live || !process.env.ASK_EVAL_LIVE)("runs the full evaluation through service+adapter", async () => {
     // Seed data via the shared mock (services run real logic against it)
     vi.resetModules();
     const { sharedMock } = await import("./helpers/supabase-mock");
