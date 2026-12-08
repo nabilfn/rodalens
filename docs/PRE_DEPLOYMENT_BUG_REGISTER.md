@@ -1,0 +1,25 @@
+# Pre-deployment bug register
+
+**Branch:** `fix/pre-deployment-audit` · **Baseline:** develop @ `d27f666` · All fixtures synthetic/labelled. Owner-reported issues will be appended verbatim when supplied.
+
+| ID | Sev | Feature | Symptom | Root cause | Fix | Regression test | Status |
+|---|---|---|---|---|---|---|---|
+| BUG-01 | P2 | Odometer | Future-dated readings (e.g. 2027-06-01) accepted as confirmed history | No date validation in `addOdometerReading` | Reject dates > today+1d (KL timezone grace) with actionable error | `odometer.test.ts → rejects future-dated readings` | FIXED + VERIFIED (unit + e2e probe) |
+| BUG-02 | P3 | Odometer | Identical same-day reading stored twice on double-submit | No dedupe on insert | Identical (km, observed_at) returns existing row instead of inserting | `odometer.test.ts → duplicate protection` | FIXED + VERIFIED |
+| BUG-03 | P2 | Expenses | "This month/year" filters showed records from future periods (no upper date bound) | Filter built only `from`, `to` left undefined | Month/year presets now set explicit `to` bound | `audit-expenses-vault.spec.ts` (Boundary A visible, Boundary B absent) | FIXED + VERIFIED (e2e) |
+| BUG-04 | **P1** | Repair/Protect | Concurrent double-close: loser returned 409 "Transition failed… reload and retry" — advice that could never succeed (session already closed), and under an even tighter race the loser could throw mid-flow after performing duplicate-protected writeback | Status check ran before idempotency check; transition stale-conflict surfaced raw to the retrying loser | Idempotency checked first; already-closed same-reconciliation path returns 201 `alreadyClosed`; transition CONFLICT under race verified as idempotent success | `audit-concurrent.spec.ts` (parallel accepts + closes; exactly one service record) | FIXED + VERIFIED (e2e race) |
+| BUG-05 | P3 | Test infra | Live Ask-eval made default CI non-deterministic (LLM phrasing variance) | Fuzzy assertions over a live provider | Eval now opt-in (`ASK_EVAL_LIVE=1`); default suite deterministic | suite run | FIXED |
+| BUG-06 | P2 (usability, found in RC audit round) | Maintenance | Sidebar "Maintenance" linked to a "coming in v1.1" placeholder | Page never implemented during v1.1 | Real page rendering sourced reminders with provenance + estimates labelling | visual matrix | FIXED (prior commit) |
+
+## Not reproducible / verified as correct
+
+- Deep-link `?next=` after login: works (client-side redirect observed after settle; earlier capture raced navigation).
+- Zero-km first reading: valid (earlier 409 was test ordering, not product).
+- Double-confirm of a confirmed quote: clean 409 CONFLICT, never 500.
+- XSS via service description / vehicle names: escaped, script never executes.
+- Budget contribution 0/negative/huge: page renders, no crash.
+- Passport PDF: real %PDF body, `no-store`, correct filename.
+- Concurrent accepts: idempotent same-snapshot or documented 409; never two snapshots.
+- SVG upload: 415 rejected at API; cross-owner download 401.
+- Vehicle-cookie hygiene: foreign/stale/archived cookie falls back cleanly; logout clears selection.
+- Mobile More sheet: opens, navigates, closes via backdrop/Escape; no keyboard trap.
