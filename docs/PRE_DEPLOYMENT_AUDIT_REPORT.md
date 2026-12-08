@@ -16,21 +16,29 @@
 
 ## 3. Defects found and fixed
 
-See `docs/PRE_DEPLOYMENT_BUG_REGISTER.md`. Summary:
+See `docs/PRE_DEPLOYMENT_BUG_REGISTER.md`. Summary across the initial round + follow-up round:
 
 | Severity | Found | Fixed | Verified |
 |---|---|---|---|
 | P0 | 0 | — | — |
-| P1 | 1 (concurrent close conflict trap) | 1 | 1 (race e2e, exactly-once writeback) |
-| P2 | 3 (future odometer dates, expense period bounds, maintenance placeholder [prior round]) | 3 | 3 |
-| P3 | 2 (duplicate readings, flaky live eval in CI) | 2 | 2 |
+| P1 | 2 (concurrent close conflict trap; production prerender instability on /app) | 2 | 2 (race e2e; production-build journey with zero console errors/5xx) |
+| P2 | 5 (future odometer dates, expense period bounds, maintenance placeholder, odometer concurrency dupes, nav dual-active/duplicate icons/focus overlap [NAV-001..003 counted as one usability defect group]) | 5 | 5 |
+| P3 | 3 (duplicate readings, flaky live eval in CI, unpaginated vehicle list) | 2 | 2 (pagination OPEN, documented) |
+
+**NAV-001/002/003 (owner-reported):** reproduced with before-screenshot (Home + My Garage simultaneously active on /app/garage, same house icon used for both); fixed with segment-aware matching (`/app` exact-only, longest-prefix for deeper routes), a distinct garage glyph, and inset focus outlines (`outline-offset: -2px` — accessible focus indicators preserved). After-state: exactly one active item on all 12 routes (14 nav regression tests + after-screenshots). Mobile bottom nav and More sheet verified separately.
+
+**BUG-06 evidence reconciliation (owner query):** the Maintenance placeholder was introduced in `094c6b0` and fixed in `c14ba3f`. It was a genuine single discovery in the RC round — **not a regression and not a duplicate**; the RC report's wording ("found last round, verified again") was imprecise and has been corrected in the register.
+
+**Concurrency/atomicity review (8 operations):** quote confirm (one 200, clean 409s), accept (idempotent snapshots), transitions (exactly one winner, no state skips), document uploads (unique ids, no orphans), rate limiting (counts under concurrency), close (idempotent after BUG-04 fix), odometer (BUG-07 fixed with DB-level uniqueness), writeback (exactly-once). Constraints verified via migration 0007; application races verified with parallel-request e2e probes.
+
+**Production-mode verification:** `next build` + `npm run start` (port 3100) — full lifecycle journey, all module pages, zero console errors, zero pageerror, zero 5xx, no hydration warnings; PWA + security spot-checks pass on the production build. (This validates the production build locally; Vercel-specific behaviour remains NOT RUN.)
 
 No P0 security, data-integrity, wrong-financial-total, or broken-core-journey defects found.
 
 ## 4. Verification evidence
 
 - **Functional:** 8 new audit e2e specs (vehicle-cookie hygiene, odometer edges, quote double-confirm, expenses boundaries + vault isolation + XSS, budget edges + passport PDF, auth deep-link/logout, concurrent mutations, a11y, compare validation, PWA) — all PASS.
-- **Regression:** 127+1 → 133+2 unit tests (new regression tests for every fix); e2e totals now 108 passed / 1 tracked-skip / 0 failed.
+- **Regression:** 130 tests (128 passed + 2 honest skips: live ILMU eval opt-in, two-account UI automation); e2e totals 108 passed / 1 tracked-skip / 0 failed; production-mode journey suite added.
 - **Security:** cross-owner REST/DB/storage probes re-verified live; CSRF 403; rate-limit 429; unauthenticated 401 envelope; SVG/magic-byte rejection; secret scan clean.
 - **Visual/a11y:** 71/71 matrix re-run plus explicit a11y assertions (labels, alt text, button names, keyboard traversal without traps, status chips carry text not colour alone).
 - **Deterministic CI:** live-provider eval made opt-in (`ASK_EVAL_LIVE=1`) after observing run-to-run LLM variance; Ask RC evaluation (16/16) remains recorded in `docs/AI_EVALUATION.md` as evidence, with sample-size caveats.
